@@ -170,19 +170,103 @@ test.describe("drag to decide (US-25)", () => {
     await expect(page.locator(".card-exit")).toHaveCount(0);
   });
 
+  test("a drag still held when its photo goes decides nothing on release", async ({ page }) => {
+    await startSorting(page);
+    // Browsing away: Shift+→ and N.
+    for (const key of ["Shift+ArrowRight", "n"]) {
+      await dragCard(page, 260, { hold: true });
+      await page.keyboard.press(key);
+      await page.mouse.up();
+      await expect(tally(page, "undecided")).toHaveText("24 undecided");
+    }
+    // N went on to the next undecided photo after the one on screen.
+    await expect(position(page)).toHaveText("3 / 24");
+    // → decides the photo under the drag by key; the release does not decide the next one.
+    await dragCard(page, 260, { hold: true });
+    await page.keyboard.press("ArrowRight");
+    await page.mouse.up();
+    await expect(tally(page, "kept")).toHaveText("1 kept");
+    await expect(tally(page, "undecided")).toHaveText("23 undecided");
+    await expect(position(page)).toHaveText("4 / 24");
+    // Ctrl+Z jumps back to the photo it undoes, which is undecided again.
+    await dragCard(page, 260, { hold: true });
+    await page.keyboard.press("Control+z");
+    await page.mouse.up();
+    await expect(tally(page, "undecided")).toHaveText("24 undecided");
+    await expect(position(page)).toHaveText("3 / 24");
+    // Enter opens the review: the swipe screen goes, and coming back finds nothing decided.
+    await dragCard(page, 260, { hold: true });
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 1, name: /^Check where/ })).toBeVisible();
+    await page.mouse.up();
+    await page.keyboard.press("Escape");
+    await expect(tally(page, "undecided")).toHaveText("24 undecided");
+    await expect.poll(() => transform(page)).toBe("none");
+  });
+
+  test("the key list opening mid-drag stops the drag", async ({ page }) => {
+    await startSorting(page);
+    await dragCard(page, 260, { hold: true });
+    await page.keyboard.press("?");
+    const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+    await expect(dialog).toBeVisible();
+    await page.mouse.up();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => transform(page)).toBe("none");
+    await expect(tally(page, "undecided")).toHaveText("24 undecided");
+    await expect(position(page)).toHaveText("1 / 24");
+  });
+
+  test("the start over dialog opening mid-drag stops the drag", async ({ page }) => {
+    await startSorting(page);
+    await page.keyboard.press("ArrowRight");
+    // A resumed session has Start over.
+    await page.reload();
+    await page.getByRole("button", { name: /^2026/ }).click();
+    await expect(position(page)).toHaveText("2 / 24");
+    await dragCard(page, 260, { hold: true });
+    await page.getByRole("button", { name: "Start over" }).focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Start this folder over?" });
+    await expect(dialog).toBeVisible();
+    await page.mouse.up();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => transform(page)).toBe("none");
+    await expect(tally(page, "kept")).toHaveText("1 kept");
+    await expect(tally(page, "undecided")).toHaveText("23 undecided");
+  });
+
   test("dragging works under the deployed demo's CSP", async ({ page }) => {
     const blocked: string[] = [];
     page.on("console", (message) => {
       if (/Content Security Policy/i.test(message.text())) blocked.push(message.text());
     });
+    // The page's own report of anything the policy refused, console or not. A string, so the e2e
+    // tsconfig needs no DOM types.
+    await page.addInitScript(
+      `window.__violations = []; document.addEventListener("securitypolicyviolation", (e) => window.__violations.push(e.violatedDirective + " " + e.blockedURI));`,
+    );
+    const violations = () => page.evaluate("window.__violations") as Promise<string[]>;
     await withDemoCsp(page);
     await startSorting(page);
     const { width } = await grip(page);
+    // Commit, then a snap-back.
     await dragCard(page, Math.max(width * 0.4, 160));
     await expect(tally(page, "kept")).toHaveText("1 kept");
     await dragCard(page, 60, { hold: true });
     expect(await transform(page)).toMatch(/translateX\(60px\)/);
     await page.mouse.up();
+    await expect.poll(() => transform(page)).toBe("none");
+    // The same with reduced motion: the fade and the instant return.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await dragCard(page, -Math.max(width * 0.4, 160));
+    await expect(tally(page, "rejected")).toHaveText("1 rejected");
+    await dragCard(page, 60);
+    await expect.poll(() => transform(page)).toBe("none");
+    await expect(page.locator(".card-exit")).toHaveCount(0);
+    expect(await violations()).toEqual([]);
     expect(blocked).toEqual([]);
   });
 });

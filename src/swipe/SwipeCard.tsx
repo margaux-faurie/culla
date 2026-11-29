@@ -119,7 +119,7 @@ export interface SwipeCardProps {
   readonly photo: SessionPhoto;
   readonly state: GroupState;
   readonly className: string;
-  /** False while zoomed: a drag pans the full image instead (US-39). */
+  /** False while zoomed (a drag pans the full image instead, US-39) or while a dialog is open. */
   readonly draggable: boolean;
   readonly reducedMotion: boolean;
   /** Where the card is now, read by the screen when a decision makes it leave. */
@@ -175,7 +175,18 @@ export function SwipeCard(props: SwipeCardProps) {
     return () => window.removeEventListener("blur", onBlur);
   }, [controls]);
 
-  // Zoom starting mid-drag stops the drag too.
+  // A card that goes mid-drag (Shift+→, N, a key decision, Ctrl+Z, the review) takes its drag with
+  // it: the release must not decide whichever photo is on screen by then. A layout cleanup, so it
+  // runs before anything the release could schedule.
+  useLayoutEffect(
+    () => () => {
+      dragging.current = false;
+      controls.cancel();
+    },
+    [controls],
+  );
+
+  // Zoom, the key list or the start over dialog opening mid-drag stops the drag too.
   useEffect(() => {
     if (!props.draggable && dragging.current) {
       dragging.current = false;

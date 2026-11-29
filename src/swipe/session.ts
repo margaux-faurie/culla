@@ -49,7 +49,16 @@ export interface SwipeState {
 }
 
 export type SwipeAction =
-  | { readonly type: "decide"; readonly verdict: Verdict; readonly now: number }
+  /**
+   * Keep or reject the photo on screen. `photoId`, when given (a drag), names the photo the gesture
+   * was made on: if another photo is on screen by then, nothing happens (no decision, no feedback).
+   */
+  | {
+      readonly type: "decide";
+      readonly verdict: Verdict;
+      readonly now: number;
+      readonly photoId?: string;
+    }
   | { readonly type: "clear"; readonly now: number }
   | { readonly type: "undo"; readonly now: number }
   | { readonly type: "redo"; readonly now: number }
@@ -156,7 +165,7 @@ export function swipeReducer(s: SwipeState, action: SwipeAction): SwipeState {
   switch (action.type) {
     case "decide": {
       const photoId = currentPhoto(s);
-      if (photoId === undefined) {
+      if (photoId === undefined || (action.photoId !== undefined && action.photoId !== photoId)) {
         return s;
       }
       const intent: Intent = { type: "decide", group: groupAt(s.index), verdict: action.verdict };

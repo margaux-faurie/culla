@@ -76,12 +76,16 @@ export function SwipeScreen(props: SwipeScreenProps) {
   // The current card's place, and where the card that just got a decision was at that moment.
   const cardOffset = useRef<CardOffset | null>(null);
   const exitFrom = useRef<ExitFrom | null>(null);
+  // The photo on screen as of the last render: a drag's release may come from a card that is gone.
+  const shownRef = useRef<string | undefined>(undefined);
+  shownRef.current = photo?.id;
 
   /**
    * Keep or reject the current photo, by key, button or drag. On a decided photo the reducer
    * refuses it (ADR 0006): it shakes and explains, and zoom stays. Answers whether it was taken.
+   * `photoId` (a drag) names the photo the gesture was made on; the reducer ignores it otherwise.
    */
-  const decide = (verdict: Verdict): boolean => {
+  const decide = (verdict: Verdict, photoId?: string): boolean => {
     const taken = photo !== undefined && decision === "undecided";
     if (taken) {
       // From the buttons while zoomed: decide, leave zoom and show the next photo (proposed).
@@ -93,7 +97,11 @@ export function SwipeScreen(props: SwipeScreenProps) {
         width: offset?.width() ?? 0,
       };
     }
-    dispatch({ type: "decide", verdict, now: Date.now() });
+    dispatch(
+      photoId === undefined
+        ? { type: "decide", verdict, now: Date.now() }
+        : { type: "decide", verdict, now: Date.now(), photoId },
+    );
     return taken;
   };
 
@@ -448,10 +456,12 @@ export function SwipeScreen(props: SwipeScreenProps) {
                 photo={photo}
                 state={decision}
                 className={cardClass(decision, feedback, photo.id, nonce)}
-                draggable={zoom === null}
+                draggable={zoom === null && !helpOpen && !startOverOpen}
                 reducedMotion={reducedMotion}
                 offsetRef={cardOffset}
-                onSwipe={(photoId, verdict) => photoId === photo.id && decide(verdict)}
+                onSwipe={(photoId, verdict) =>
+                  photoId === shownRef.current && decide(verdict, photoId)
+                }
               />
             </>
           )}
