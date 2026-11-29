@@ -219,7 +219,7 @@ function scenes() {
       to: T(48),
       shot: apply,
       words: [
-        { at: 2 * BEAT, until: 99, text: "Nothing deleted. Ever.", style: "panel", orange: true },
+        { at: 2 * BEAT, until: 99, text: "Nothing overwritten. Ever.", style: "panel", orange: true },
         // Honesty rule (docs/videos.md): the demo's apply is a simulation.
         { at: 0, until: 99, text: "Web demo: the apply is simulated", style: "note", settled: true },
       ],
