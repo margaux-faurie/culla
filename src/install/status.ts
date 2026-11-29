@@ -52,7 +52,7 @@ export const STATUS: InstallStatus = {
       { lang: "fr", label: "Français", src: "/videos/culla-demo.fr.vtt" },
     ],
     // Kept in step with public-demo/videos/culla-demo.en.vtt (src/install/markdown.test.ts).
-    // "Nothing deleted. Ever." is on screen in this cut; its wording is open (SPEC §10).
+    // "Nothing overwritten. Ever." replaced "Nothing deleted. Ever." (Margaux, 29 Nov 2026, SPEC §10).
     transcript: [
       "600 photos. One evening.",
       "Sorting them? Painful.",
@@ -60,7 +60,7 @@ export const STATUS: InstallStatus = {
       "The RAW follows.",
       "Nothing moves until you say so.",
       "Web demo: the apply is simulated.",
-      "Nothing deleted. Ever.",
+      "Nothing overwritten. Ever.",
       "Culla. Free. Open source. Windows 11.",
       "github.com/margaux-faurie/culla",
     ],
