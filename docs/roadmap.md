@@ -153,7 +153,7 @@ Key numbers used in exit criteria below are repeated from [nfr.md](nfr.md) and [
 - **Goal:** a first public release someone else can install and trust.
 - **Scope:**
   - NSIS per-user installer via `tauri-action` as a draft GitHub Release; `tauri-plugin-updater` with its signing key (backed up) and `latest.json`.
-  - README with GIF, SmartScreen note, Lightroom warning; CONTRIBUTING, a code of conduct if adopted (SPEC §10), SECURITY.md, PRIVACY.md, third-party licences file; `docs/releasing.md`.
+  - README with GIF, SmartScreen note, Lightroom warning; CONTRIBUTING, a code of conduct if adopted (SPEC §10), SECURITY.md, PRIVACY.md, third-party licences file (the bundled JS included: React, React DOM and Motion's packages, MIT, and `tslib`, 0BSD; ADR 0017); `docs/releasing.md`.
   - Third-party notices in the installer, crediting the Independent JPEG Group and carrying libjpeg-turbo's BSD and Zlib notices ([architecture.md](architecture.md) section 5.2, preview pipeline).
   - NASM in CI and release builds, so libjpeg-turbo is built with SIMD, with a check that fails the build when it is missing.
   - Code signing policy section in the README, then the SignPath Foundation application (it requires a released project).
@@ -169,6 +169,7 @@ Key numbers used in exit criteria below are repeated from [nfr.md](nfr.md) and [
   - Installer test ([testing.md](testing.md) section 5.3) green: data kept or removed as chosen, photos never touched (US-43).
   - OpenSSF Scorecard checks targeted in [research/practices.md](research/practices.md) section 2 are green or explained.
   - Install guide matches the published release; install video published.
+  - Demo video current (proposed, awaiting Margaux, SPEC §10): `docs/assets/video/pending.md` is empty and the video was re-rendered from the release commit (`node docs/assets/video/hash.mjs --check` says "The video was rendered from these screens."; [videos.md](videos.md#keeping-the-video-current)).
   - v1.0 published.
 - **Author:** generate and store the updater signing key; approve and publish the release; submit the SignPath application; write the blog post; add the checksum and attestation steps to the release workflow (protected path); approve the install video, record its voice-over or approve a text-to-speech voice (or choose captions only), and publish it.
 

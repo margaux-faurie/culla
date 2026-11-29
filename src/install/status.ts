@@ -40,7 +40,7 @@ export interface InstallStatus {
 
 export const STATUS: InstallStatus = {
   release: null,
-  // Published by Margaux's decision of 28 Nov 2026 (v3 of the 30 s cut, no sound yet). The video
+  // Published by Margaux's decision of 28 Nov 2026 (the 30 s cut, v5 since 29 Nov with "Nothing overwritten. Ever."; no sound yet). The video
   // and its poster hold her photographs: all rights reserved, not GPL (public-demo/videos/LICENSE.txt).
   demoVideo: {
     title: "Culla in 30 seconds",
@@ -52,15 +52,15 @@ export const STATUS: InstallStatus = {
       { lang: "fr", label: "Français", src: "/videos/culla-demo.fr.vtt" },
     ],
     // Kept in step with public-demo/videos/culla-demo.en.vtt (src/install/markdown.test.ts).
-    // "Nothing deleted. Ever." is on screen in this cut; its wording is open (SPEC §10).
+    // "Nothing overwritten. Ever." replaced "Nothing deleted. Ever." (Margaux, 29 Nov 2026, SPEC §10).
     transcript: [
       "600 photos. One evening.",
       "Sorting them? Painful.",
-      "Keep. Reject. Keep.",
+      "Keep. Reject. Keep. Keep.",
       "The RAW follows.",
       "Nothing moves until you say so.",
       "Web demo: the apply is simulated.",
-      "Nothing deleted. Ever.",
+      "Nothing overwritten. Ever.",
       "Culla. Free. Open source. Windows 11.",
       "github.com/margaux-faurie/culla",
     ],

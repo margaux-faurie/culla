@@ -38,6 +38,18 @@ describe("swipe session", () => {
     expect(counts(s)).toEqual({ total: 5, kept: 3, rejected: 2, undecided: 0 });
   });
 
+  it("a drag decides only the photo it was made on (US-25)", () => {
+    const onP1: SwipeAction = { type: "decide", verdict: "keep", now: 1, photoId: "p1" };
+    expect(stateOf(run([onP1]).folded, 1)).toBe("kept");
+    // The drag began on p1, then Shift+→ showed p2 before the release: nothing happens.
+    const moved = run([{ type: "next" }]);
+    const after = swipeReducer(moved, onP1);
+    expect(after).toBe(moved);
+    // Nor at the end card.
+    const end = run([keep, keep, keep, keep, keep]);
+    expect(swipeReducer(end, onP1)).toBe(end);
+  });
+
   it("does nothing on a decided photo but explains it (ADR 0006, US-26)", () => {
     const s = run([keep, { type: "prev" }, reject]);
     expect(currentPhoto(s)).toBe("p1");
