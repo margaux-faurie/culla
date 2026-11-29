@@ -133,6 +133,9 @@ pub struct PlanInfo {
     pub confirmed_at: Option<i64>,
 }
 
+/// `plan` columns read by [`SessionDb::plan_info`].
+type PlanRow = (SessionId, String, Option<String>, String, i64, Option<i64>);
+
 const OPEN: [PlanStatus; 5] = [
     PlanStatus::Confirmed,
     PlanStatus::Applying,
@@ -233,7 +236,7 @@ impl SessionDb {
     ///
     /// [`DbError::UnknownPlan`]; an SQLite error.
     pub fn plan_info(&self, plan: PlanId) -> Result<PlanInfo, DbError> {
-        let row: Option<(SessionId, String, Option<String>, String, i64, Option<i64>)> = self
+        let row: Option<PlanRow> = self
             .conn()
             .query_row(
                 "SELECT session_id, status, pause_reason, purpose, created_at, confirmed_at
