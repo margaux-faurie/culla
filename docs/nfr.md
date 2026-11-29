@@ -137,4 +137,4 @@ The threat model, trust boundaries and the full STRIDE table are in [threat-mode
 - Minimum WebView2 version and installer mode (NFR-COMP-02).
 - A clear-cache control in the app (NFR-PERF-15).
 - The value of `keep-ink` (NFR-A11Y-06), and the placement of the Keep and Reject buttons (NFR-A11Y-02).
-- The crash-durability window and SQLite settings (NFR-REL-10).
+- The crash-durability window and SQLite settings (NFR-REL-10). Implemented as proposed in the session store (`culla_adapters::store`, file-engine §2.2): `journal_mode=WAL`, `synchronous=FULL`, `foreign_keys=ON`, `trusted_schema=OFF`, `mmap_size=0`, `SQLITE_DBCONFIG_DEFENSIVE`, a 5 s busy timeout, each read back on every open; one transaction per decision event and per journal append, durable when the call returns. To confirm by Margaux; whether 500 ms covers the IPC round trip is for the M3 wiring.
