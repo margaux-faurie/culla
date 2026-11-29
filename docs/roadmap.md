@@ -153,7 +153,7 @@ Key numbers used in exit criteria below are repeated from [nfr.md](nfr.md) and [
 - **Goal:** a first public release someone else can install and trust.
 - **Scope:**
   - NSIS per-user installer via `tauri-action` as a draft GitHub Release; `tauri-plugin-updater` with its signing key (backed up) and `latest.json`.
-  - README with GIF, SmartScreen note, Lightroom warning; CONTRIBUTING, a code of conduct if adopted (SPEC §10), SECURITY.md, PRIVACY.md, third-party licences file; `docs/releasing.md`.
+  - README with GIF, SmartScreen note, Lightroom warning; CONTRIBUTING, a code of conduct if adopted (SPEC §10), SECURITY.md, PRIVACY.md, third-party licences file (the bundled JS included: React, React DOM and Motion's packages, MIT, and `tslib`, 0BSD; ADR 0017); `docs/releasing.md`.
   - Third-party notices in the installer, crediting the Independent JPEG Group and carrying libjpeg-turbo's BSD and Zlib notices ([architecture.md](architecture.md) section 5.2, preview pipeline).
   - NASM in CI and release builds, so libjpeg-turbo is built with SIMD, with a check that fails the build when it is missing.
   - Code signing policy section in the README, then the SignPath Foundation application (it requires a released project).
