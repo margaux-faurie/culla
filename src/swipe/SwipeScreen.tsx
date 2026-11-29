@@ -1,3 +1,4 @@
+import { useReducedMotion } from "motion/react";
 import { type Dispatch, useEffect, useMemo, useRef, useState } from "react";
 import { useBackend } from "../backend/context";
 import type { SessionInfo, SessionPhoto } from "../backend/types";
@@ -9,6 +10,7 @@ import { HelpDialog } from "./HelpDialog";
 import { type Command, commandFor } from "./keys";
 import { alreadyDecidedToast, decidedNote, keepLine } from "./route-text";
 import { StartOverDialog } from "./StartOverDialog";
+import { Card, type CardOffset, ExitCard, SwipeCard } from "./SwipeCard";
 import {
   counts,
   currentPhoto,
@@ -34,17 +36,16 @@ export interface SwipeScreenProps {
   readonly onStartOver?: (() => Promise<void>) | undefined;
 }
 
-/** How long a toast stays, and how long the exit card stays mounted (CSS animates within it). */
+/** How long a toast stays. */
 const TOAST_MS = 4000;
-const EXIT_MS = 320;
 
 /**
  * Swipe screen (SPEC §4.2, US-22 to US-32, US-42) on the Night theme. Every decision is committed to
  * the reducer at once; the exit animation catches up and never blocks input, and at most 3 cards
  * are mounted: the one leaving, the current one and the next one underneath (ADR 0015).
  *
- * Drag is not wired yet: it arrives with Motion (ADR 0015), which feeds `drag.ts` from `onDragEnd`.
- * The Keep and Reject buttons and the keyboard drive the same path the drag will.
+ * A drag on the card (`SwipeCard`, Motion), the arrows and the Keep and Reject buttons all go
+ * through `decide`, and the leaving card starts its exit from wherever the current card is.
  */
 export function SwipeScreen(props: SwipeScreenProps) {
   const { session, state, dispatch, onReview } = props;
@@ -71,6 +72,38 @@ export function SwipeScreen(props: SwipeScreenProps) {
   const next = byId.get(state.photos[state.index + 1] ?? "");
   const decision: GroupState = photo === undefined ? "undecided" : stateAt(state, state.index);
   const tally = counts(state);
+  const reducedMotion = useReducedMotion() === true;
+  // The current card's place, and where the card that just got a decision was at that moment.
+  const cardOffset = useRef<CardOffset | null>(null);
+  const exitFrom = useRef<ExitFrom | null>(null);
+  // The photo on screen as of the last render: a drag's release may come from a card that is gone.
+  const shownRef = useRef<string | undefined>(undefined);
+  shownRef.current = photo?.id;
+
+  /**
+   * Keep or reject the current photo, by key, button or drag. On a decided photo the reducer
+   * refuses it (ADR 0006): it shakes and explains, and zoom stays. Answers whether it was taken.
+   * `photoId` (a drag) names the photo the gesture was made on; the reducer ignores it otherwise.
+   */
+  const decide = (verdict: Verdict, photoId?: string): boolean => {
+    const taken = photo !== undefined && decision === "undecided";
+    if (taken) {
+      // From the buttons while zoomed: decide, leave zoom and show the next photo (proposed).
+      endZoom();
+      const offset = cardOffset.current?.photoId === photo.id ? cardOffset.current : null;
+      exitFrom.current = {
+        photoId: photo.id,
+        x: offset?.x() ?? 0,
+        width: offset?.width() ?? 0,
+      };
+    }
+    dispatch(
+      photoId === undefined
+        ? { type: "decide", verdict, now: Date.now() }
+        : { type: "decide", verdict, now: Date.now(), photoId },
+    );
+    return taken;
+  };
 
   /** Zoom to 100 % on the current photo (US-39): the preview stays until the full image is in. */
   const startZoom = (held: boolean) => {
@@ -143,10 +176,7 @@ export function SwipeScreen(props: SwipeScreenProps) {
     switch (command) {
       case "keep":
       case "reject":
-        // From the buttons while zoomed: decide, leave zoom and show the next photo (proposed). On
-        // a decided photo the click is refused (ADR 0006), so zoom stays with the refusal.
-        if (photo !== undefined && decision === "undecided") endZoom();
-        dispatch({ type: "decide", verdict: command, now });
+        decide(command);
         return;
       case "clear":
       case "undo":
@@ -319,7 +349,7 @@ export function SwipeScreen(props: SwipeScreenProps) {
     return () => window.clearTimeout(timer);
   }, [feedback, dispatch]);
 
-  const exit = useExit(state, byId);
+  const [exit, clearExit] = useExit(state, byId, exitFrom);
   const folderPath = photo === undefined ? session.source.folder.path : photo.route.folder;
   const position = Math.min(state.index + 1, tally.total);
   const progress = tally.total === 0 ? 0 : ((tally.kept + tally.rejected) / tally.total) * 100;
@@ -421,21 +451,29 @@ export function SwipeScreen(props: SwipeScreenProps) {
               {next !== undefined && (
                 <Card photo={next} state="undecided" className="card card-next" hidden />
               )}
-              <Card
+              <SwipeCard
                 key={photo.id}
                 photo={photo}
                 state={decision}
                 className={cardClass(decision, feedback, photo.id, nonce)}
+                draggable={zoom === null && !helpOpen && !startOverOpen}
+                reducedMotion={reducedMotion}
+                offsetRef={cardOffset}
+                onSwipe={(photoId, verdict) =>
+                  photoId === shownRef.current && decide(verdict, photoId)
+                }
               />
             </>
           )}
           {exit !== null && (
-            <Card
+            <ExitCard
               key={`exit-${exit.nonce}`}
               photo={exit.photo}
-              state={exit.verdict === "keep" ? "kept" : "rejected"}
-              className={`card card-exit card-exit-${exit.verdict}`}
-              hidden
+              verdict={exit.verdict}
+              fromX={exit.from.x}
+              cardWidth={exit.from.width}
+              reducedMotion={reducedMotion}
+              onDone={() => clearExit(exit.nonce)}
             />
           )}
           {/* Its own slot over the photo, so a toast never hides it. Mounted empty, so the alert
@@ -513,11 +551,30 @@ function cardClass(
   return classes.join(" ");
 }
 
-/** The card that just got a decision, kept mounted for its exit animation only. */
-function useExit(state: SwipeState, byId: ReadonlyMap<string, SessionPhoto>) {
-  const [exit, setExit] = useState<{ photo: SessionPhoto; verdict: Verdict; nonce: number } | null>(
-    null,
-  );
+/** Where a decided card was when it left, so its exit starts there. */
+interface ExitFrom {
+  readonly photoId: string;
+  readonly x: number;
+  readonly width: number;
+}
+
+interface Exit {
+  readonly photo: SessionPhoto;
+  readonly verdict: Verdict;
+  readonly nonce: number;
+  readonly from: ExitFrom;
+}
+
+/**
+ * The card that just got a decision, mounted until its exit animation ends (one at a time: a newer
+ * decision replaces it, so at most 3 cards are mounted).
+ */
+function useExit(
+  state: SwipeState,
+  byId: ReadonlyMap<string, SessionPhoto>,
+  exitFrom: { readonly current: ExitFrom | null },
+) {
+  const [exit, setExit] = useState<Exit | null>(null);
   const { exit: leaving, nonce } = state;
   useEffect(() => {
     const photo = leaving === null ? undefined : byId.get(leaving.photoId);
@@ -525,62 +582,13 @@ function useExit(state: SwipeState, byId: ReadonlyMap<string, SessionPhoto>) {
       setExit(null);
       return;
     }
-    setExit({ photo, verdict: leaving.verdict, nonce });
-    const timer = window.setTimeout(() => setExit(null), EXIT_MS);
-    return () => window.clearTimeout(timer);
-  }, [leaving, nonce, byId]);
-  return exit;
-}
-
-interface CardProps {
-  readonly photo: SessionPhoto;
-  readonly state: GroupState;
-  readonly className: string;
-  /** Hidden cards (the next one, the one leaving) are decoration for assistive tech. */
-  readonly hidden?: boolean;
-}
-
-function Card({ photo, state, className, hidden = false }: CardProps) {
-  return (
-    <figure className={className} aria-hidden={hidden ? true : undefined}>
-      <img
-        src={photo.previewUrl}
-        alt={hidden ? "" : photo.alt}
-        draggable={false}
-        decoding="async"
-      />
-      {!hidden && (
-        <figcaption className="card-caption">
-          <Badge state={state} />
-          <span className="pill pill-photo">
-            {photo.name} · {photo.kind}
-          </span>
-        </figcaption>
-      )}
-    </figure>
-  );
-}
-
-/** Label and shape as well as colour (NFR-A11Y-08): filled for kept, outline for rejected. */
-function Badge({ state }: { state: GroupState }) {
-  switch (state) {
-    case "kept":
-      return (
-        <span className="badge badge-kept">
-          <CheckIcon />
-          Kept
-        </span>
-      );
-    case "rejected":
-      return (
-        <span className="badge badge-rejected">
-          <CrossIcon />
-          Rejected
-        </span>
-      );
-    case "undecided":
-      return <span className="badge badge-undecided">Undecided</span>;
-  }
+    const recorded = exitFrom.current;
+    const from =
+      recorded?.photoId === leaving.photoId ? recorded : { photoId: photo.id, x: 0, width: 0 };
+    setExit({ photo, verdict: leaving.verdict, nonce, from });
+  }, [leaving, nonce, byId, exitFrom]);
+  const clear = (done: number) => setExit((now) => (now?.nonce === done ? null : now));
+  return [exit, clear] as const;
 }
 
 interface ActionsProps {
