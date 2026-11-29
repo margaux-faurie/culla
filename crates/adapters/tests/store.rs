@@ -17,12 +17,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use culla_adapters::store::{
     BUSY_TIMEOUT, DbError, LockError, MemberKind, NewGroup, NewMember, Outcome, PlanHeader, PlanId,
-    PlanStatus, Recorded, SessionDb, SessionId, SessionOptions, SessionsDir, file_key,
+    PlanStatus, PlanStore, Recorded, SessionDb, SessionId, SessionOptions, SessionsDir, SourceLock,
+    file_key,
 };
 use culla_core::decisions::{Decisions, EventBody, GroupId, NewEvent, Refused, Verdict, fold};
 use culla_core::journal::{
     At, Copied, Detail, Disk, DiskError, End, Entry, FailReason, FileSeen, Halt, Hash, Journal, Op,
-    OpId, OpState, PauseReason, Seen, Store, run,
+    OpId, OpState, PauseReason, RunError, Seen, Store, run,
 };
 use culla_core::plan::{KeepMode, MemberId, OpKind, Plan, PlannedOp, Root};
 use culla_core::preflight::TimeRule;
@@ -214,9 +215,14 @@ fn plan_of(groups: &[(GroupId, Vec<MemberId>)], spec: &[(OpKind, Verdict)]) -> P
 }
 
 fn header(session: SessionId) -> PlanHeader {
+    header_at(session, 0)
+}
+
+/// A plan header built from the decision log up to `upto`.
+fn header_at(session: SessionId, upto: i64) -> PlanHeader {
     PlanHeader {
         session,
-        decisions_upto_seq: 0,
+        decisions_upto_seq: upto,
         keep_mode: KeepMode::Move,
         raw_follows: true,
         dest: Some((drive(), vec!["Photos".to_owned()])),
@@ -471,6 +477,192 @@ fn a_tampered_operation_row_fails_closed() {
     assert!(matches!(err, DbError::Corrupt(_)), "{err}");
 }
 
+/// A trigger put back with the same name but another body is caught: the whole schema, SQL
+/// text included, must be this build's (threat model T14, INV-16).
+#[test]
+fn a_trigger_with_another_body_fails_closed() {
+    let t = TempTree::new("trigger-body");
+    let path = t.sessions().database_path(&source().key());
+    drop(open(&t));
+    raw(&path)
+        .execute_batch(
+            "DROP TRIGGER journal_no_delete;
+             CREATE TRIGGER journal_no_delete BEFORE DELETE ON journal_entry
+               WHEN 0 BEGIN SELECT RAISE(ABORT, 'append-only'); END;",
+        )
+        .unwrap();
+    let err = t.sessions().open(&source(), &card()).unwrap_err();
+    assert!(matches!(err, DbError::Corrupt(_)), "{err}");
+}
+
+/// A stored path is never trusted (threat model T1, T14): an operation whose target has a
+/// component that is not a valid Windows name (here `..`) makes its plan refuse to load.
+#[test]
+fn a_stored_path_that_leaves_its_root_fails_closed() {
+    let t = TempTree::new("bad-path");
+    let path = t.sessions().database_path(&source().key());
+    let db = open(&t);
+    let (sid, groups) = session_with_groups(&db, 2, 1);
+    let (plan, _) = db
+        .insert_plan(
+            &header(sid),
+            &plan_of(&groups[..1], &[(OpKind::Rename, Verdict::Reject)]),
+        )
+        .unwrap();
+    drop(db);
+    raw(&path)
+        .execute(
+            "INSERT INTO operation (id, plan_id, group_id, member_id, ord, action, kind, src_rel,
+               dst_root, dst_rel, dst_key, expected_size)
+             VALUES (100, ?1, ?2, ?3, 1, 'reject', 'rename', 'B.JPG', 'rejected',
+               '..\\..\\Windows\\B.JPG', 'X', 1)",
+            [plan, groups[1].0, groups[1].1[0]],
+        )
+        .unwrap();
+    let db = open(&t);
+    let err = db.journal(plan).unwrap_err();
+    assert!(matches!(err, DbError::Corrupt(_)), "{err}");
+}
+
+/// INV-16: the event log and the journal are append-only, and plans and operations keep what
+/// they were built with; the triggers refuse every other change, even from a connection that
+/// is not Culla's.
+#[test]
+fn the_logs_are_append_only_and_plans_fixed() {
+    let t = TempTree::new("append-only");
+    let path = t.sessions().database_path(&source().key());
+    let db = open(&t);
+    let lock = t.sessions().lock(&source().key()).unwrap();
+    let (sid, groups) = session_with_groups(&db, 1, 1);
+    db.record(sid, |d, l| d.decide(groups[0].0, Verdict::Reject, l))
+        .unwrap();
+    let upto = db.events(sid).unwrap().last().unwrap().seq;
+    let (plan, j) = db
+        .insert_plan(
+            &header_at(sid, upto),
+            &plan_of(&groups, &[(OpKind::Rename, Verdict::Reject)]),
+        )
+        .unwrap();
+    let mut ps = db.plan_store(plan, &lock).unwrap();
+    ps.confirm().unwrap();
+    ps.start().unwrap();
+    ps.append(&[entry(
+        j.ops()[0].id,
+        OpState::Pending,
+        OpState::Renaming,
+        Detail::None,
+    )])
+    .unwrap();
+    drop(ps);
+    drop(db);
+    let c = raw(&path);
+    for sql in [
+        "UPDATE journal_entry SET to_state = 'done'",
+        "UPDATE journal_entry SET detail = NULL",
+        "DELETE FROM journal_entry",
+        "UPDATE decision_event SET verdict = 'keep'",
+        "DELETE FROM decision_event",
+        "UPDATE operation SET dst_rel = 'elsewhere.JPG'",
+        "DELETE FROM operation",
+        "UPDATE plan SET src_rel_path = 'elsewhere'",
+        "UPDATE plan SET dest_rel_path = 'elsewhere'",
+        "UPDATE plan SET keep_mode = 'copy'",
+        "UPDATE plan SET decisions_upto_seq = 0",
+        "DELETE FROM plan",
+        "DELETE FROM op_transition",
+    ] {
+        assert!(c.execute(sql, []).is_err(), "{sql} must be refused");
+    }
+    drop(c);
+    assert_eq!(open(&t).events(sid).unwrap().len(), 1);
+}
+
+/// The bundled SQLite is new enough for RUSTSEC-2026-0459 (3.54), and refuses
+/// `load_extension()` (extension loading is never turned on).
+#[test]
+fn the_bundled_sqlite_is_patched_and_loads_no_extension() {
+    assert!(
+        rusqlite::version_number() >= 3_054_000,
+        "{}",
+        rusqlite::version()
+    );
+    let c = Connection::open_in_memory().unwrap();
+    assert!(
+        c.query_row("SELECT load_extension('x')", [], |r| r.get::<_, i64>(0))
+            .is_err()
+    );
+}
+
+/// An empty main file is a crashed first open and is set up as new, unless a leftover `-wal`
+/// is next to it: then both are refused and left as they are (file-engine §2.2).
+#[test]
+fn an_empty_file_is_new_unless_a_wal_is_left_next_to_it() {
+    let t = TempTree::new("empty");
+    let dir = t.sessions();
+    fs::create_dir_all(dir.root()).unwrap();
+    let path = dir.database_path(&source().key());
+    write_new(&path, b"");
+    assert_eq!(open(&t).schema_version().unwrap(), 1);
+
+    let t = TempTree::new("empty-wal");
+    let dir = t.sessions();
+    fs::create_dir_all(dir.root()).unwrap();
+    let path = dir.database_path(&source().key());
+    write_new(&path, b"");
+    let wal = path.with_file_name(format!(
+        "{}-wal",
+        path.file_name().unwrap().to_str().unwrap()
+    ));
+    write_new(&wal, &[0x37u8; 4096]);
+    let err = SessionDb::open_at(&path, &source(), &card()).unwrap_err();
+    assert!(matches!(err, DbError::Corrupt(_)), "{err}");
+    assert!(fs::read(&path).unwrap().is_empty());
+    assert_eq!(fs::read(&wal).unwrap(), vec![0x37u8; 4096]);
+}
+
+/// The read-only check before any write (file-engine §2.2): a refused file with a live
+/// `-wal` (written by a connection still open) keeps both files byte for byte.
+#[test]
+fn a_refused_file_with_a_live_wal_is_left_as_it_is() {
+    let t = TempTree::new("live-wal");
+    let path = t.sessions().database_path(&source().key());
+    let db = open(&t);
+    let (sid, groups) = session_with_groups(&db, 3, 1);
+    drop(db);
+    let c = raw(&path);
+    c.execute(
+        "INSERT INTO decision_event (session_id, ts, type, group_id, verdict)
+         VALUES (?1, 0, 'decided', ?2, 'keep')",
+        [sid, groups[0].0],
+    )
+    .unwrap();
+    c.pragma_update(None, "user_version", 9).unwrap();
+    let wal = path.with_file_name(format!(
+        "{}-wal",
+        path.file_name().unwrap().to_str().unwrap()
+    ));
+    let (main, log) = (fs::read(&path).unwrap(), fs::read(&wal).unwrap());
+    assert!(!log.is_empty(), "the write should still be in the -wal");
+    let err = SessionDb::open_at(&path, &source(), &card()).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            DbError::TooNew {
+                found: 9,
+                supported: 1
+            }
+        ),
+        "{err}"
+    );
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        main,
+        "the main file must not change"
+    );
+    assert_eq!(fs::read(&wal).unwrap(), log, "the -wal must not change");
+    drop(c);
+}
+
 #[test]
 fn an_uncommitted_transaction_is_invisible_after_a_crash() {
     let t = TempTree::new("uncommitted");
@@ -612,6 +804,76 @@ fn start_fresh_archives_and_waits_for_an_open_plan() {
     assert!(db.session(second.id).unwrap().active);
 }
 
+/// INV-04: "Start fresh" leaves no draft of the archived session that could still be
+/// confirmed; a draft forced back by another connection is refused as archived.
+#[test]
+fn start_fresh_supersedes_the_archived_sessions_drafts() {
+    let t = TempTree::new("fresh-draft");
+    let path = t.sessions().database_path(&source().key());
+    let db = open(&t);
+    let lock = t.sessions().lock(&source().key()).unwrap();
+    let (first, groups) = session_with_groups(&db, 1, 1);
+    let (draft, _) = db
+        .insert_plan(
+            &header(first),
+            &plan_of(&groups, &[(OpKind::Rename, Verdict::Reject)]),
+        )
+        .unwrap();
+    db.start_session(&options()).unwrap();
+    assert_eq!(db.plan_info(draft).unwrap().status, PlanStatus::Superseded);
+    let mut ps = db.plan_store(draft, &lock).unwrap();
+    assert!(matches!(
+        ps.confirm(),
+        Err(DbError::PlanStatus {
+            status: PlanStatus::Superseded,
+            ..
+        })
+    ));
+    raw(&path)
+        .execute("UPDATE plan SET status = 'draft' WHERE id = ?1", [draft])
+        .unwrap();
+    assert!(matches!(ps.confirm(), Err(DbError::SessionArchived)));
+    assert_eq!(ps.status().unwrap(), PlanStatus::Draft);
+}
+
+/// INV-04: a plan is confirmed only if it was built from the whole decision log; a decision
+/// made after it was built makes it stale.
+#[test]
+fn a_plan_built_from_stale_decisions_is_refused() {
+    let t = TempTree::new("stale");
+    let db = open(&t);
+    let lock = t.sessions().lock(&source().key()).unwrap();
+    let (sid, groups) = session_with_groups(&db, 2, 1);
+    let p = plan_of(&groups[..1], &[(OpKind::Rename, Verdict::Reject)]);
+    db.record(sid, |d, l| d.decide(groups[0].0, Verdict::Reject, l))
+        .unwrap();
+    let first = db.events(sid).unwrap()[0].seq;
+    let (plan, _) = db.insert_plan(&header_at(sid, first), &p).unwrap();
+    // The user decides once more before confirming.
+    db.record(sid, |d, l| d.decide(groups[1].0, Verdict::Keep, l))
+        .unwrap();
+    let last = db.events(sid).unwrap()[1].seq;
+    let mut ps = db.plan_store(plan, &lock).unwrap();
+    let err = ps.confirm().unwrap_err();
+    assert!(
+        matches!(err, DbError::StaleDecisions { plan: pl, log: lg } if pl == first && lg == last),
+        "{err}"
+    );
+    assert_eq!(ps.status().unwrap(), PlanStatus::Draft);
+    // A plan with no decision at all against a log that has some is stale too.
+    let (zero, _) = db.insert_plan(&header(sid), &p).unwrap();
+    assert!(matches!(
+        db.plan_store(zero, &lock).unwrap().confirm(),
+        Err(DbError::StaleDecisions { plan: 0, .. })
+    ));
+    // Rebuilt from the whole log, it confirms, and the older drafts are superseded.
+    let (fresh, _) = db.insert_plan(&header_at(sid, last), &p).unwrap();
+    db.plan_store(fresh, &lock).unwrap().confirm().unwrap();
+    assert_eq!(db.plan_info(fresh).unwrap().status, PlanStatus::Confirmed);
+    assert_eq!(db.plan_info(plan).unwrap().status, PlanStatus::Superseded);
+    assert_eq!(db.plan_info(zero).unwrap().status, PlanStatus::Superseded);
+}
+
 #[test]
 fn plan_status_changes_follow_the_plan_states() {
     let t = TempTree::new("status");
@@ -619,13 +881,19 @@ fn plan_status_changes_follow_the_plan_states() {
     let lock = t.sessions().lock(&source().key()).unwrap();
     let (sid, groups) = session_with_groups(&db, 2, 1);
     let p = plan_of(&groups, &[(OpKind::Rename, Verdict::Reject); 2]);
+    let (old, _) = db.insert_plan(&header(sid), &p).unwrap();
     let (a, _) = db.insert_plan(&header(sid), &p).unwrap();
-    let (b, _) = db.insert_plan(&header(sid), &p).unwrap();
+    let mut po = db.plan_store(old, &lock).unwrap();
     let mut pa = db.plan_store(a, &lock).unwrap();
-    let mut pb = db.plan_store(b, &lock).unwrap();
-    // A draft cannot start; only one plan of a session is open.
+    // A draft cannot start; only the newest draft is confirmed (INV-04), and confirming it
+    // supersedes the others.
     assert!(matches!(pa.start(), Err(DbError::PlanStatus { .. })));
+    assert!(matches!(po.confirm(), Err(DbError::NotNewestDraft)));
     pa.confirm().unwrap();
+    assert_eq!(po.status().unwrap(), PlanStatus::Superseded);
+    // Only one plan of a session is open.
+    let (b, _) = db.insert_plan(&header(sid), &p).unwrap();
+    let mut pb = db.plan_store(b, &lock).unwrap();
     assert!(matches!(pb.confirm(), Err(DbError::PlanOpen)));
     pb.supersede().unwrap();
     assert_eq!(pb.status().unwrap(), PlanStatus::Superseded);
@@ -672,6 +940,59 @@ fn plan_status_changes_follow_the_plan_states() {
     assert!(db.open_plans().unwrap().is_empty());
     assert!(db.locked_groups(sid).unwrap().is_empty());
     assert!(pa.stop().is_err());
+}
+
+/// INV-03 (§5.4, §9.1): the journal is written only while the plan runs (`applying` or
+/// `stopping`); a draft, a confirmed plan not started, a paused or interrupted plan and a
+/// closed plan get no entry, checked in the append's own transaction.
+#[test]
+fn the_journal_is_written_only_while_the_plan_runs() {
+    let t = TempTree::new("append-status");
+    let db = open(&t);
+    let lock = t.sessions().lock(&source().key()).unwrap();
+    let (sid, groups) = session_with_groups(&db, 1, 1);
+    let (plan, j) = db
+        .insert_plan(
+            &header(sid),
+            &plan_of(&groups, &[(OpKind::Rename, Verdict::Reject)]),
+        )
+        .unwrap();
+    let op = j.ops()[0].id;
+    let mut ps = db.plan_store(plan, &lock).unwrap();
+    fn refused(ps: &mut PlanStore<'_>, e: Entry, status: PlanStatus) {
+        assert!(ps.append(&[e]).is_err());
+        assert!(
+            matches!(ps.take_error(), Some(DbError::PlanStatus { status: s, .. }) if s == status),
+            "expected a refusal in {status:?}"
+        );
+    }
+    let intent = entry(op, OpState::Pending, OpState::Renaming, Detail::None);
+    refused(&mut ps, intent.clone(), PlanStatus::Draft);
+    ps.confirm().unwrap();
+    refused(&mut ps, intent.clone(), PlanStatus::Confirmed);
+    ps.start().unwrap();
+    ps.pause(PauseReason::User).unwrap();
+    refused(&mut ps, intent.clone(), PlanStatus::Paused);
+    ps.start().unwrap();
+    ps.interrupt().unwrap();
+    refused(&mut ps, intent.clone(), PlanStatus::Interrupted);
+    ps.start().unwrap();
+    ps.append(&[intent]).unwrap();
+    ps.append(&[entry(
+        op,
+        OpState::Renaming,
+        OpState::Committed,
+        Detail::None,
+    )])
+    .unwrap();
+    let mut live = db.journal(plan).unwrap();
+    ps.close(&mut live, Outcome::Completed).unwrap();
+    refused(
+        &mut ps,
+        entry(op, OpState::Done, OpState::Pending, Detail::None),
+        PlanStatus::Completed,
+    );
+    assert_eq!(db.journal(plan).unwrap().progress(0).state(), OpState::Done);
 }
 
 /// Appends `e` through the store and to the live journal, then checks that the journal read
@@ -826,6 +1147,8 @@ fn a_batch_is_all_or_nothing_and_illegal_entries_are_refused() {
     let (plan, j) = db.insert_plan(&header(sid), &p).unwrap();
     let (a, b) = (j.ops()[0].id, j.ops()[1].id);
     let mut ps = db.plan_store(plan, &lock).unwrap();
+    ps.confirm().unwrap();
+    ps.start().unwrap();
     let ok = entry(a, OpState::Pending, OpState::Renaming, Detail::None);
     let illegal = entry(b, OpState::Pending, OpState::Done, Detail::None);
     assert!(ps.append(&[ok.clone(), illegal]).is_err());
@@ -852,6 +1175,8 @@ fn a_batch_is_all_or_nothing_and_illegal_entries_are_refused() {
     );
 }
 
+/// INV-23: at most one holder of a source's lock; plan status changes and journal writes
+/// need this source's lock.
 #[test]
 fn the_source_lock_is_exclusive_and_required() {
     let t = TempTree::new("lock");
@@ -940,6 +1265,8 @@ fn a_held_write_lock_makes_an_append_fail_then_the_store_carries_on() {
         .unwrap();
     let op = j.ops()[0].id;
     let mut ps = db.plan_store(plan, &lock).unwrap();
+    ps.confirm().unwrap();
+    ps.start().unwrap();
     let c = raw(&path);
     c.execute_batch("BEGIN IMMEDIATE").unwrap();
     let start = std::time::Instant::now();
@@ -962,12 +1289,54 @@ enum Loc {
     Partial(Vec<String>),
 }
 
-/// A disk where every operation has its own files, all steps succeed, and the call
-/// `fail_at` (from 1) reports the volume lost (the run pauses, nothing changes at that call).
+/// A disk call, for the crash checks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Call {
+    Look,
+    Rename,
+    Copy(Vec<String>),
+    Verify,
+    Commit,
+    RemoveSource,
+    RemovePartial,
+}
+
+/// A crash at disk call `at` (from 1): the database and its `-wal` are copied as they are at
+/// that instant (`image`), the call's effect happens or not (`applied`), and the run ends
+/// there, before anything more is journaled.
+struct Crash {
+    at: usize,
+    applied: bool,
+    db: PathBuf,
+    image_dir: PathBuf,
+    plan: PlanId,
+    image: Option<PathBuf>,
+}
+
+/// A disk where every operation has its own files and all steps succeed. The call `fail_at`
+/// (from 1) reports the volume lost (the run pauses; nothing changes at that call); `crash`
+/// cuts the run as above; `block_at` makes another connection take the database's write lock
+/// at that call and hold it (`blocker`), so the next journal append fails.
 struct ToyDisk {
     files: BTreeSet<(OpId, Loc)>,
     calls: usize,
     fail_at: Option<usize>,
+    crash: Option<Crash>,
+    block_at: Option<(usize, PathBuf)>,
+    blocker: Option<Connection>,
+}
+
+impl ToyDisk {
+    fn new(ops: &[Op]) -> Self {
+        Self {
+            files: ops.iter().map(|o| (o.id, Loc::Src)).collect(),
+            calls: 0,
+            fail_at: None,
+            crash: None,
+            block_at: None,
+            blocker: None,
+        }
+    }
 }
 
 fn hash_of(op: &Op) -> Hash {
@@ -982,10 +1351,69 @@ fn seen_file(op: &Op) -> FileSeen {
     }
 }
 
+/// INV-13, write-ahead (file-engine §2.2, §9.2): the crash image taken inside a disk step
+/// already holds the entry that names the step (the intent before a rename or a copy, H1
+/// before the verify and the commit, every member committed before a source removal), so the
+/// journal is durable before the step can change the disk.
+fn assert_write_ahead(image: &Path, plan: PlanId, op: &Op, call: &Call) {
+    let db = SessionDb::open_at(image, &source(), &card()).unwrap();
+    let j = db.journal(plan).unwrap();
+    let (_, p) = j.get(op.id).unwrap();
+    let st = p.state();
+    let ok = match call {
+        Call::Look | Call::RemovePartial => true,
+        Call::Rename => st == OpState::Renaming,
+        Call::Copy(partial) => {
+            st == OpState::Copying && p.attempts > 0 && *partial == op.partial(p.attempts)
+        }
+        Call::Verify => st == OpState::Verifying && p.hash.is_some(),
+        Call::Commit => {
+            matches!(
+                st,
+                OpState::Verifying | OpState::Committed | OpState::SourceRemoved
+            ) && p.hash.is_some()
+        }
+        Call::RemoveSource => matches!(st, OpState::Committed | OpState::SourceRemoved),
+    };
+    assert!(
+        ok,
+        "{call:?} of operation {} found {st} in the crash image",
+        op.id
+    );
+}
+
 impl ToyDisk {
-    fn tick(&mut self) -> Result<(), DiskError> {
+    /// Counts a call. `Ok(true)`: the crash is now, after the call's effect.
+    fn tick(&mut self, op: &Op, call: Call) -> Result<bool, DiskError> {
         self.calls += 1;
         if Some(self.calls) == self.fail_at {
+            return Err(DiskError::VolumeLost);
+        }
+        if let Some((at, db)) = &self.block_at
+            && *at == self.calls
+        {
+            let c = raw(db);
+            c.execute_batch("BEGIN IMMEDIATE").unwrap();
+            self.blocker = Some(c);
+        }
+        if let Some(c) = self.crash.as_mut()
+            && c.at == self.calls
+        {
+            let image = crash_image(&c.db, &c.image_dir);
+            assert_write_ahead(&image, c.plan, op, &call);
+            c.image = Some(image);
+            return if c.applied {
+                Ok(true)
+            } else {
+                Err(DiskError::VolumeLost)
+            };
+        }
+        Ok(false)
+    }
+
+    /// After a call's effect: the crash, if it is now.
+    fn done(crash_now: bool) -> Result<(), DiskError> {
+        if crash_now {
             Err(DiskError::VolumeLost)
         } else {
             Ok(())
@@ -1007,7 +1435,7 @@ impl ToyDisk {
 
 impl Disk for ToyDisk {
     fn probe(&mut self, op: &Op, partials: &[Vec<String>]) -> Result<Seen, DiskError> {
-        self.tick()?;
+        Self::done(self.tick(op, Call::Look)?)?;
         Ok(Seen {
             rule: TimeRule::Exact,
             source: self.has(op, Loc::Src).then(|| seen_file(op)),
@@ -1020,7 +1448,7 @@ impl Disk for ToyDisk {
     }
 
     fn matches(&mut self, op: &Op, at: At<'_>, hash: &Hash) -> Result<bool, DiskError> {
-        self.tick()?;
+        Self::done(self.tick(op, Call::Look)?)?;
         let present = match at {
             At::Partial(p) => self.has(op, Loc::Partial(p.to_vec())),
             At::Target => self.has(op, Loc::Dst),
@@ -1029,21 +1457,22 @@ impl Disk for ToyDisk {
     }
 
     fn rename(&mut self, op: &Op) -> Result<(), DiskError> {
-        self.tick()?;
+        let now = self.tick(op, Call::Rename)?;
         if self.has(op, Loc::Dst) {
             return Err(DiskError::Exists);
         }
         self.take(op, Loc::Src);
         self.put(op, Loc::Dst);
-        Ok(())
+        Self::done(now)
     }
 
     fn copy(&mut self, op: &Op, partial: &[String]) -> Result<Copied, DiskError> {
-        self.tick()?;
+        let now = self.tick(op, Call::Copy(partial.to_vec()))?;
         if self.has(op, Loc::Partial(partial.to_vec())) {
             return Err(DiskError::Exists);
         }
         self.put(op, Loc::Partial(partial.to_vec()));
+        Self::done(now)?;
         Ok(Copied {
             hash: hash_of(op),
             size: op.expected_size,
@@ -1051,48 +1480,195 @@ impl Disk for ToyDisk {
     }
 
     fn verify(&mut self, op: &Op, partial: &[String], hash: &Hash) -> Result<bool, DiskError> {
-        self.tick()?;
+        Self::done(self.tick(op, Call::Verify)?)?;
         Ok(self.has(op, Loc::Partial(partial.to_vec()))
             && self.has(op, Loc::Src)
             && *hash == hash_of(op))
     }
 
     fn commit(&mut self, op: &Op, partial: &[String]) -> Result<(), DiskError> {
-        self.tick()?;
+        let now = self.tick(op, Call::Commit)?;
         if self.has(op, Loc::Dst) {
             return Err(DiskError::Exists);
         }
         self.take(op, Loc::Partial(partial.to_vec()));
         self.put(op, Loc::Dst);
-        Ok(())
+        Self::done(now)
     }
 
     fn prove(&mut self, op: &Op, hash: &Hash) -> Result<bool, DiskError> {
-        self.tick()?;
+        Self::done(self.tick(op, Call::Look)?)?;
         Ok(self.has(op, Loc::Src) && self.has(op, Loc::Dst) && *hash == hash_of(op))
     }
 
     fn remove_source(&mut self, op: &Op) -> Result<(), DiskError> {
-        self.tick()?;
+        let now = self.tick(op, Call::RemoveSource)?;
         self.take(op, Loc::Src);
-        Ok(())
+        Self::done(now)
     }
 
     fn remove_partial(&mut self, op: &Op, partial: &[String]) -> Result<(), DiskError> {
-        self.tick()?;
+        let now = self.tick(op, Call::RemovePartial)?;
         self.take(op, Loc::Partial(partial.to_vec()));
-        Ok(())
+        Self::done(now)
     }
 
-    fn flush_target(&mut self, _op: &Op) -> Result<(), DiskError> {
-        self.tick()
+    fn flush_target(&mut self, op: &Op) -> Result<(), DiskError> {
+        Self::done(self.tick(op, Call::Look)?)
     }
 
-    fn flush_dirs(&mut self, _op: &Op) -> Result<(), DiskError> {
-        self.tick()
+    fn flush_dirs(&mut self, op: &Op) -> Result<(), DiskError> {
+        Self::done(self.tick(op, Call::Look)?)
     }
 
     fn release(&mut self, _op: &Op) {}
+}
+
+/// The executor test's plan: a cross-volume move, a reject, a copy and another move, two
+/// files each. Confirmed, not started.
+fn executor_plan(t: &TempTree, lock: &SourceLock) -> (SessionId, Vec<GroupId>, PlanId, Vec<Op>) {
+    let db = open(t);
+    let (sid, groups) = session_with_groups(&db, 4, 2);
+    let p = plan_of(
+        &groups,
+        &[
+            (OpKind::XMove, Verdict::Keep),
+            (OpKind::Rename, Verdict::Reject),
+            (OpKind::Copy, Verdict::Keep),
+            (OpKind::XMove, Verdict::Keep),
+        ],
+    );
+    let (plan, j) = db.insert_plan(&header(sid), &p).unwrap();
+    db.plan_store(plan, lock).unwrap().confirm().unwrap();
+    (
+        sid,
+        groups.iter().map(|g| g.0).collect(),
+        plan,
+        j.ops().to_vec(),
+    )
+}
+
+/// INV-14: the end state of an uninterrupted apply: every operation `done`, a copy at both
+/// places, a move and a reject at the target only, no partial left.
+fn assert_end_state(j: &Journal, disk: &ToyDisk) {
+    for (i, op) in j.ops().iter().enumerate() {
+        assert_eq!(j.progress(i).state(), OpState::Done, "operation {}", op.id);
+        let at: BTreeSet<Loc> = disk
+            .files
+            .iter()
+            .filter(|(id, _)| *id == op.id)
+            .map(|(_, l)| l.clone())
+            .collect();
+        let expected = match op.kind {
+            culla_core::journal::Kind::Copy => BTreeSet::from([Loc::Src, Loc::Dst]),
+            _ => BTreeSet::from([Loc::Dst]),
+        };
+        assert_eq!(at, expected, "operation {}", op.id);
+    }
+}
+
+/// The launch after a crash (file-engine §10.1): the plan is found `applying`, set
+/// `interrupted`, started again and rolled forward to the end, then closed.
+fn launch_and_finish(
+    db: &SessionDb,
+    lock: &SourceLock,
+    plan: PlanId,
+    disk: &mut ToyDisk,
+) -> Journal {
+    let mut ps = db.plan_store(plan, lock).unwrap();
+    assert_eq!(ps.status().unwrap(), PlanStatus::Applying, "found applying");
+    assert_eq!(ps.interrupt().unwrap(), PlanStatus::Interrupted);
+    assert_eq!(ps.start().unwrap(), PlanStatus::Applying);
+    let mut j = db.journal(plan).unwrap();
+    disk.calls = 0;
+    disk.fail_at = None;
+    disk.crash = None;
+    disk.block_at = None;
+    assert_eq!(
+        run(&mut j, disk, &mut ps, &mut || None).unwrap(),
+        End::Finished
+    );
+    ps.close(&mut j, Outcome::Completed).unwrap();
+    assert_eq!(db.journal(plan).unwrap().ops(), j.ops());
+    j
+}
+
+/// INV-13, INV-14: the run is cut at every disk call in turn, with the call's effect lost or
+/// done, and nothing recorded after it (no pause: the plan stays `applying`, as after a
+/// crash). The crash image taken inside the call holds the step's write-ahead entry; the
+/// launch from that image rolls the plan forward to the uninterrupted end state.
+#[test]
+fn a_crash_at_any_disk_call_rolls_forward_from_the_crash_image() {
+    let mut cut = 0;
+    for applied in [false, true] {
+        for at in 1.. {
+            let t = TempTree::new("crash");
+            let lock = t.sessions().lock(&source().key()).unwrap();
+            let (_, _, plan, ops) = executor_plan(&t, &lock);
+            let path = t.sessions().database_path(&source().key());
+            let mut disk = ToyDisk::new(&ops);
+            disk.crash = Some(Crash {
+                at,
+                applied,
+                db: path.clone(),
+                image_dir: t.path().join("image"),
+                plan,
+                image: None,
+            });
+            let image = {
+                let db = open(&t);
+                let mut j = db.journal(plan).unwrap();
+                let mut ps = db.plan_store(plan, &lock).unwrap();
+                ps.start().unwrap();
+                let end = run(&mut j, &mut disk, &mut ps, &mut || None).unwrap();
+                match disk.crash.take().and_then(|c| c.image) {
+                    Some(image) => {
+                        assert_eq!(end, End::Paused(PauseReason::VolumeLost));
+                        image
+                    }
+                    None => {
+                        assert_eq!(end, End::Finished);
+                        break;
+                    }
+                }
+            };
+            cut += 1;
+            let db = SessionDb::open_at(&image, &source(), &card()).unwrap();
+            let j = launch_and_finish(&db, &lock, plan, &mut disk);
+            assert_end_state(&j, &disk);
+        }
+    }
+    assert!(cut > 40, "every call should have been cut ({cut})");
+}
+
+/// A journal write that fails mid-run (another connection holds the write lock past the busy
+/// timeout) stops the run with `RunError::Store`; the stored journal is the live one without
+/// the refused entry, and the launch after it rolls forward to the end state.
+#[test]
+fn a_journal_write_that_fails_mid_run_stops_and_resumes() {
+    let t = TempTree::new("store-fails");
+    let lock = t.sessions().lock(&source().key()).unwrap();
+    let (_, _, plan, ops) = executor_plan(&t, &lock);
+    let path = t.sessions().database_path(&source().key());
+    let mut disk = ToyDisk::new(&ops);
+    disk.block_at = Some((7, path));
+    let db = open(&t);
+    let mut j = db.journal(plan).unwrap();
+    {
+        let mut ps = db.plan_store(plan, &lock).unwrap();
+        ps.start().unwrap();
+        let err = run(&mut j, &mut disk, &mut ps, &mut || None).unwrap_err();
+        assert!(matches!(err, RunError::Store(_)), "{err}");
+        assert!(matches!(ps.take_error(), Some(DbError::Busy)));
+    }
+    let blocker = disk.blocker.take().expect("the write lock was taken");
+    blocker.execute_batch("ROLLBACK").unwrap();
+    drop(blocker);
+    assert_eq!(db.journal(plan).unwrap(), j);
+    drop(db);
+    let db = open(&t);
+    let j = launch_and_finish(&db, &lock, plan, &mut disk);
+    assert_end_state(&j, &disk);
 }
 
 /// The core's executor runs through the SQLite store; the volume is lost at a different call
@@ -1102,28 +1678,8 @@ impl Disk for ToyDisk {
 fn the_executor_runs_and_resumes_through_the_store() {
     let t = TempTree::new("executor");
     let lock = t.sessions().lock(&source().key()).unwrap();
-    let (sid, groups, plan) = {
-        let db = open(&t);
-        let (sid, groups) = session_with_groups(&db, 4, 2);
-        let p = plan_of(
-            &groups,
-            &[
-                (OpKind::XMove, Verdict::Keep),
-                (OpKind::Rename, Verdict::Reject),
-                (OpKind::Copy, Verdict::Keep),
-                (OpKind::XMove, Verdict::Keep),
-            ],
-        );
-        let (plan, _) = db.insert_plan(&header(sid), &p).unwrap();
-        db.plan_store(plan, &lock).unwrap().confirm().unwrap();
-        (sid, groups, plan)
-    };
-    let ops = open(&t).journal(plan).unwrap().ops().to_vec();
-    let mut disk = ToyDisk {
-        files: ops.iter().map(|o| (o.id, Loc::Src)).collect(),
-        calls: 0,
-        fail_at: None,
-    };
+    let (sid, groups, plan, ops) = executor_plan(&t, &lock);
+    let mut disk = ToyDisk::new(&ops);
     let mut pauses = 0;
     let mut fail_at = 2;
     let end = loop {
@@ -1156,24 +1712,11 @@ fn the_executor_runs_and_resumes_through_the_store() {
     assert!(pauses > 3, "the run should have been cut several times");
     assert_eq!(db.journal(plan).unwrap(), j);
     assert_eq!(db.plan_info(plan).unwrap().status, PlanStatus::Completed);
-    for (i, op) in j.ops().iter().enumerate() {
-        assert_eq!(j.progress(i).state(), OpState::Done, "operation {}", op.id);
-        let at: BTreeSet<Loc> = disk
-            .files
-            .iter()
-            .filter(|(id, _)| *id == op.id)
-            .map(|(_, l)| l.clone())
-            .collect();
-        let expected = match op.kind {
-            culla_core::journal::Kind::Copy => BTreeSet::from([Loc::Src, Loc::Dst]),
-            _ => BTreeSet::from([Loc::Dst]),
-        };
-        assert_eq!(at, expected, "operation {}", op.id);
-    }
+    assert_end_state(&j, &disk);
     // Every group is applied now: its decision cannot change.
     assert_eq!(
         db.locked_groups(sid).unwrap(),
-        groups.iter().map(|g| g.0).collect::<BTreeSet<_>>()
+        groups.into_iter().collect::<BTreeSet<_>>()
     );
 }
 
@@ -1187,11 +1730,7 @@ fn a_cancel_is_recorded_and_survives_a_reopen() {
     let (sid, groups) = session_with_groups(&db, 3, 1);
     let p = plan_of(&groups, &[(OpKind::Rename, Verdict::Reject); 3]);
     let (plan, mut j) = db.insert_plan(&header(sid), &p).unwrap();
-    let mut disk = ToyDisk {
-        files: j.ops().iter().map(|o| (o.id, Loc::Src)).collect(),
-        calls: 0,
-        fail_at: None,
-    };
+    let mut disk = ToyDisk::new(j.ops());
     let mut ps = db.plan_store(plan, &lock).unwrap();
     ps.confirm().unwrap();
     ps.start().unwrap();

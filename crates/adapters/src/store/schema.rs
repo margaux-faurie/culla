@@ -33,6 +33,8 @@ pub(crate) const TRIGGERS: &[&str] = &[
     "operation_no_delete",
     "op_transition_no_update",
     "op_transition_no_delete",
+    "plan_fixed",
+    "plan_no_delete",
     "decision_event_no_update",
     "decision_event_no_delete",
     "journal_no_update",
@@ -47,7 +49,8 @@ pub(crate) fn current_version() -> i64 {
 /// Schema v1: design/file-engine.md §2.3, with the differences listed there (proposed, SPEC
 /// §10): `schema_migration`; `member.mtime_ns` and `operation.src_mtime_ns` may be NULL (the
 /// core keeps them optional); `operation.partial_rel` may be NULL for copies not started yet;
-/// `op_transition` is seeded from `culla_core::journal::edges` by the code that runs this.
+/// `op_transition` is seeded from `culla_core::journal::edges` by the code that runs this;
+/// guard triggers keep operations and plans as they were built and the logs append-only.
 const V1: &str = r"
 CREATE TABLE schema_migration (
   version    INTEGER PRIMARY KEY,
@@ -255,6 +258,13 @@ CREATE TRIGGER op_transition_no_update BEFORE UPDATE ON op_transition
   BEGIN SELECT RAISE(ABORT, 'op_transition is seeded once'); END;
 CREATE TRIGGER op_transition_no_delete BEFORE DELETE ON op_transition
   BEGIN SELECT RAISE(ABORT, 'op_transition is seeded once'); END;
+
+CREATE TRIGGER plan_fixed BEFORE UPDATE OF id, session_id, created_at, decisions_upto_seq,
+  keep_mode, raw_follows, src_volume_id, src_rel_path, dest_volume_id, dest_rel_path, purpose,
+  bytes_copy, bytes_xmove ON plan
+BEGIN SELECT RAISE(ABORT, 'a plan is fixed when it is built'); END;
+CREATE TRIGGER plan_no_delete BEFORE DELETE ON plan
+  BEGIN SELECT RAISE(ABORT, 'plans are never deleted'); END;
 
 CREATE TRIGGER decision_event_no_update BEFORE UPDATE ON decision_event
   BEGIN SELECT RAISE(ABORT, 'append-only'); END;

@@ -15,7 +15,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use super::{
     DbError, SessionDb, SessionId, SourceLock, corrupt, join, keep_mode_str, kind_from, now_ms,
-    op_state_from, session_exists, split, to_i64, upsert_volume, verdict_from, with_tx,
+    op_state_from, session_exists, split, split_checked, to_i64, upsert_volume, verdict_from,
+    with_read, with_tx,
 };
 
 /// A plan's id (`plan.id`).
@@ -356,15 +357,43 @@ impl PlanStore<'_> {
         plan_status(self.conn, self.plan)
     }
 
-    /// `draft → confirmed`, refused while another plan of the session is open
-    /// (`plan_one_open`).
+    /// `draft → confirmed`, in one transaction that also checks, so that a confirmed plan
+    /// always matches the decisions it was built from (INV-04): the plan is a draft of the
+    /// active session, it is the session's newest draft, it was built from the whole decision
+    /// log (`decisions_upto_seq` is the log's last `seq`, 0 for none), and no other plan of
+    /// the session is open (`plan_one_open`). The session's other drafts are superseded.
     ///
     /// # Errors
     ///
-    /// [`DbError::PlanOpen`], [`DbError::PlanStatus`]; an SQLite error.
+    /// [`DbError::PlanStatus`] (not a draft), [`DbError::SessionArchived`],
+    /// [`DbError::NotNewestDraft`], [`DbError::StaleDecisions`], [`DbError::PlanOpen`]; an
+    /// SQLite error. Nothing changes then.
     pub fn confirm(&mut self) -> Result<(), DbError> {
         let plan = self.plan;
         with_tx(self.conn, |c| {
+            let status = plan_status(c, plan)?;
+            if status != PlanStatus::Draft {
+                return Err(DbError::PlanStatus { plan, status });
+            }
+            let (session, active, upto, newest, log): (i64, bool, Seq, i64, Seq) = c.query_row(
+                "SELECT p.session_id, s.status = 'active', p.decisions_upto_seq,
+                        (SELECT MAX(id) FROM plan WHERE session_id = p.session_id
+                           AND status = 'draft'),
+                        (SELECT COALESCE(MAX(seq), 0) FROM decision_event
+                           WHERE session_id = p.session_id)
+                 FROM plan p JOIN session s ON s.id = p.session_id WHERE p.id = ?1",
+                [plan],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )?;
+            if !active {
+                return Err(DbError::SessionArchived);
+            }
+            if newest != plan {
+                return Err(DbError::NotNewestDraft);
+            }
+            if upto != log {
+                return Err(DbError::StaleDecisions { plan: upto, log });
+            }
             let other: bool = c.query_row(
                 &format!(
                     "SELECT EXISTS (SELECT 1 FROM plan WHERE id <> ?1 AND status IN ({}) AND
@@ -377,6 +406,11 @@ impl PlanStore<'_> {
             if other {
                 return Err(DbError::PlanOpen);
             }
+            c.execute(
+                "UPDATE plan SET status = 'superseded'
+                 WHERE session_id = ?1 AND status = 'draft' AND id <> ?2",
+                params![session, plan],
+            )?;
             set_status(c, plan, &[PlanStatus::Draft], PlanStatus::Confirmed, None)?;
             c.execute(
                 "UPDATE plan SET confirmed_at = ?2 WHERE id = ?1",
@@ -538,9 +572,18 @@ impl PlanStore<'_> {
 }
 
 impl Store for PlanStore<'_> {
+    /// Refused unless the plan is `applying` or `stopping`, checked in the append's own
+    /// transaction: nothing is journaled for a draft, a confirmed plan not started, a paused,
+    /// interrupted or closed plan (INV-03, §5.4, §9.1).
     fn append(&mut self, entries: &[Entry]) -> Result<(), StoreError> {
         let plan = self.plan;
-        let r = with_tx(self.conn, |c| insert_entries(c, plan, entries));
+        let r = with_tx(self.conn, |c| {
+            let status = plan_status(c, plan)?;
+            if !matches!(status, PlanStatus::Applying | PlanStatus::Stopping) {
+                return Err(DbError::PlanStatus { plan, status });
+            }
+            insert_entries(c, plan, entries)
+        });
         r.map_err(|e| {
             self.last_error = Some(e);
             StoreError
@@ -785,7 +828,12 @@ struct EntryRow {
     code: Option<i64>,
 }
 
-fn load_journal(c: &Connection, plan: PlanId) -> Result<Journal, DbError> {
+fn load_journal(conn: &Connection, plan: PlanId) -> Result<Journal, DbError> {
+    with_read(conn, |c| load_journal_in(c, plan))
+}
+
+/// [`load_journal`] inside the caller's read transaction.
+fn load_journal_in(c: &Connection, plan: PlanId) -> Result<Journal, DbError> {
     let status = plan_status(c, plan)?;
     let mut st = c.prepare(
         "SELECT id, ord, group_id, member_id, action, kind, src_rel, dst_root, dst_rel,
@@ -832,9 +880,9 @@ fn load_journal(c: &Connection, plan: PlanId) -> Result<Journal, DbError> {
             member: r.member,
             action: verdict_from(&r.action)?,
             kind,
-            src: split(&r.src),
+            src: split_checked(&r.src, false)?,
             root: root_from(&r.root)?,
-            dst: split(&r.dst),
+            dst: split_checked(&r.dst, false)?,
             expected_size: u64::try_from(r.size).map_err(corrupt)?,
             src_mtime_ns: r.mtime,
             finish_hash: if kind == Kind::Finish { hash } else { None },

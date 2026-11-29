@@ -39,6 +39,7 @@ use culla_core::grouping::SidecarKind;
 use culla_core::journal::{self, JournalError, Kind, OpState, RunError};
 use culla_core::plan::{KeepMode, MemberId};
 use culla_core::volume::{Source, SourceKey, VolumeId, VolumeRecord};
+use rusqlite::config::DbConfig;
 use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension, params};
 
 pub use key::file_key;
@@ -97,6 +98,17 @@ pub enum DbError {
     UnknownOp(journal::OpId),
     /// The session has an open plan: finish or cancel it first (§6.1).
     PlanOpen,
+    /// The plan's session is archived: its plans cannot be confirmed.
+    SessionArchived,
+    /// A newer draft of the session exists: only the newest draft can be confirmed.
+    NotNewestDraft,
+    /// The decision log moved on since the plan was built (INV-04): build it again.
+    StaleDecisions {
+        /// The last event the plan was built from.
+        plan: Seq,
+        /// The last event of the session's log (0 for none).
+        log: Seq,
+    },
     /// The lock given is not this source's.
     WrongLock,
     /// The plan's status does not allow this change.
@@ -135,6 +147,12 @@ impl fmt::Display for DbError {
             Self::UnknownPlan(id) => write!(f, "no plan {id}"),
             Self::UnknownOp(id) => write!(f, "no operation {id} in the plan"),
             Self::PlanOpen => f.write_str("the session has an open plan"),
+            Self::SessionArchived => f.write_str("the plan's session is archived"),
+            Self::NotNewestDraft => f.write_str("a newer plan of the session exists"),
+            Self::StaleDecisions { plan, log } => write!(
+                f,
+                "the plan was built from decisions up to {plan}, the log is at {log}"
+            ),
             Self::WrongLock => f.write_str("the lock is for another source"),
             Self::PlanStatus { plan, status } => {
                 write!(f, "plan {plan} is {}", status.as_str())
@@ -188,6 +206,22 @@ fn with_tx<T, E: From<rusqlite::Error>>(
     conn: &Connection,
     f: impl FnOnce(&Connection) -> Result<T, E>,
 ) -> Result<T, E> {
+    in_tx(conn, "BEGIN IMMEDIATE", f)
+}
+
+/// Runs `f` in one read transaction (`BEGIN DEFERRED`): every read sees the same snapshot.
+fn with_read<T, E: From<rusqlite::Error>>(
+    conn: &Connection,
+    f: impl FnOnce(&Connection) -> Result<T, E>,
+) -> Result<T, E> {
+    in_tx(conn, "BEGIN DEFERRED", f)
+}
+
+fn in_tx<T, E: From<rusqlite::Error>>(
+    conn: &Connection,
+    begin: &str,
+    f: impl FnOnce(&Connection) -> Result<T, E>,
+) -> Result<T, E> {
     struct Guard<'c> {
         conn: &'c Connection,
         open: bool,
@@ -199,7 +233,7 @@ fn with_tx<T, E: From<rusqlite::Error>>(
             }
         }
     }
-    conn.execute_batch("BEGIN IMMEDIATE")?;
+    conn.execute_batch(begin)?;
     let mut g = Guard { conn, open: true };
     let v = f(conn)?;
     conn.execute_batch("COMMIT")?;
@@ -217,6 +251,22 @@ fn split(path: &str) -> Vec<String> {
     } else {
         path.split('\\').map(str::to_owned).collect()
     }
+}
+
+/// A stored relative path, every component checked as a Windows name
+/// (`culla_core::names::validate_component`, design/file-engine.md §3.4): a stored path is
+/// never trusted to stay under its root (threat model T1, T14). `''` is the root itself, allowed
+/// only when `may_be_root`.
+fn split_checked(path: &str, may_be_root: bool) -> Result<Vec<String>, DbError> {
+    let parts = split(path);
+    if parts.is_empty() && !may_be_root {
+        return Err(corrupt("an empty stored path"));
+    }
+    for c in &parts {
+        culla_core::names::validate_component(c)
+            .map_err(|e| corrupt(format!("a stored path component is not a valid name: {e}")))?;
+    }
+    Ok(parts)
 }
 
 fn to_i64(v: u64) -> Result<i64, DbError> {
@@ -384,10 +434,14 @@ pub enum Recorded {
 impl SessionDb {
     /// Opens the database at `path` for `source`, creating it when the file does not exist.
     ///
-    /// An existing file is checked before anything is written to it: it must be a Culla
-    /// database (or an empty one a crashed first open left), not newer than this build, and
-    /// pass `integrity_check` and `foreign_key_check`. Then the settings are applied and
-    /// checked, the schema migrated in one transaction, and the stored source compared.
+    /// An existing file is checked through a read-only connection before anything is written
+    /// to it: it must be a Culla database (or an empty one a crashed first open left), not
+    /// newer than this build, and pass `integrity_check` and `foreign_key_check`. Only then is
+    /// it opened for writing, the settings applied and checked, the schema migrated in one
+    /// transaction, the whole schema compared with this build's, and the stored source
+    /// compared. Every connection is defensive (`SQLITE_DBCONFIG_DEFENSIVE`), does not trust
+    /// the schema (`trusted_schema=OFF`) and maps no memory (`mmap_size=0`), set before its
+    /// first read.
     ///
     /// # Errors
     ///
@@ -399,13 +453,30 @@ impl SessionDb {
             return Err(DbError::WrongVolume);
         }
         let exists = path.try_exists().map_err(DbError::Io)?;
+        if exists && empty_with_wal(path)? {
+            return Err(DbError::Corrupt(
+                "an empty database file with a leftover -wal".to_owned(),
+            ));
+        }
+        if exists {
+            // Checked through a read-only connection first: nothing is written to the file
+            // (its main file or its -wal) before it passed.
+            let ro = Connection::open_with_flags(
+                path,
+                OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+            )?;
+            harden(&ro)?;
+            check_existing(&ro)?;
+        }
         let mut flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
         if !exists {
             flags |= OpenFlags::SQLITE_OPEN_CREATE;
         }
         let conn = Connection::open_with_flags(path, flags)?;
-        conn.busy_timeout(BUSY_TIMEOUT)?;
-        check_existing(&conn)?;
+        harden(&conn)?;
+        if !exists {
+            check_existing(&conn)?;
+        }
         apply_settings(&conn)?;
         migrate(&conn)?;
         check_schema(&conn)?;
@@ -486,9 +557,10 @@ impl SessionDb {
             .ok_or(DbError::UnknownSession(id))?;
         let (status, created_at, include_subfolders, raw_follows, keep, serial, dest, frozen) = row;
         let dest = match (serial, dest) {
-            (Some(s), Some(p)) => {
-                Some((VolumeId::new(u32::try_from(s).map_err(corrupt)?), split(&p)))
-            }
+            (Some(s), Some(p)) => Some((
+                VolumeId::new(u32::try_from(s).map_err(corrupt)?),
+                split_checked(&p, true)?,
+            )),
             (None, None) => None,
             _ => return Err(corrupt("a session destination without its volume")),
         };
@@ -527,6 +599,12 @@ impl SessionDb {
             if open {
                 return Err(DbError::PlanOpen);
             }
+            // A draft of the session being archived must never be confirmed later.
+            c.execute(
+                "UPDATE plan SET status = 'superseded' WHERE status = 'draft' AND session_id IN
+                   (SELECT id FROM session WHERE status = 'active')",
+                [],
+            )?;
             c.execute(
                 "UPDATE session SET status = 'archived' WHERE status = 'active'",
                 [],
@@ -740,6 +818,18 @@ impl SessionDb {
     }
 }
 
+/// A main file of 0 bytes next to a `-wal` that is not empty: not a crashed first open (that
+/// leaves no frames) but a database emptied from outside. Refused, so SQLite never replays the
+/// leftover `-wal` onto a new database.
+fn empty_with_wal(path: &Path) -> Result<bool, DbError> {
+    if std::fs::metadata(path).map_err(DbError::Io)?.len() != 0 {
+        return Ok(false);
+    }
+    let mut wal = path.as_os_str().to_owned();
+    wal.push("-wal");
+    Ok(std::fs::metadata(PathBuf::from(wal)).is_ok_and(|m| m.len() > 0))
+}
+
 /// Before anything is written: a file that exists must be a Culla database this build can read
 /// and that passes SQLite's own checks. An empty database (no schema, both header fields 0) is
 /// the one a crash during the first open left: it is set up as new.
@@ -780,19 +870,32 @@ fn check_existing(conn: &Connection) -> Result<(), DbError> {
     Ok(())
 }
 
-/// The connection settings of §2.2, each read back.
-fn apply_settings(conn: &Connection) -> Result<(), DbError> {
-    let mode: String = conn.pragma_update_and_check(None, "journal_mode", "WAL", |r| r.get(0))?;
-    if !mode.eq_ignore_ascii_case("wal") {
-        return Err(DbError::Setting("journal_mode=WAL"));
+/// Before the first read of any file: the busy timeout, defensive mode, no trust in the
+/// schema's functions, no memory mapping, each read back. Extension loading stays off: it is
+/// off by default in SQLite, rusqlite's `load_extension` feature is not enabled, and rusqlite
+/// exposes no `SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION` to set (a test checks it is refused).
+fn harden(conn: &Connection) -> Result<(), DbError> {
+    conn.busy_timeout(BUSY_TIMEOUT)?;
+    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
+    if !conn.db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE)? {
+        return Err(DbError::Setting("SQLITE_DBCONFIG_DEFENSIVE"));
     }
-    let checks: [(&str, i64, &'static str); 4] = [
-        ("synchronous", 2, "synchronous=FULL"),
-        ("foreign_keys", 1, "foreign_keys=ON"),
-        ("trusted_schema", 0, "trusted_schema=OFF"),
-        ("mmap_size", 0, "mmap_size=0"),
-    ];
-    for (name, value, label) in checks {
+    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false)?;
+    if conn.db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA)? {
+        return Err(DbError::Setting("trusted_schema=OFF"));
+    }
+    set_checked(
+        conn,
+        &[
+            ("trusted_schema", 0, "trusted_schema=OFF"),
+            ("mmap_size", 0, "mmap_size=0"),
+        ],
+    )
+}
+
+/// Each pragma set, then read back.
+fn set_checked(conn: &Connection, checks: &[(&str, i64, &'static str)]) -> Result<(), DbError> {
+    for &(name, value, label) in checks {
         conn.pragma_update(None, name, value)?;
         let got: i64 = conn.pragma_query_value(None, name, |r| r.get(0))?;
         if got != value {
@@ -800,6 +903,21 @@ fn apply_settings(conn: &Connection) -> Result<(), DbError> {
         }
     }
     Ok(())
+}
+
+/// The connection settings of §2.2 that need a writable connection, each read back.
+fn apply_settings(conn: &Connection) -> Result<(), DbError> {
+    let mode: String = conn.pragma_update_and_check(None, "journal_mode", "WAL", |r| r.get(0))?;
+    if !mode.eq_ignore_ascii_case("wal") {
+        return Err(DbError::Setting("journal_mode=WAL"));
+    }
+    set_checked(
+        conn,
+        &[
+            ("synchronous", 2, "synchronous=FULL"),
+            ("foreign_keys", 1, "foreign_keys=ON"),
+        ],
+    )
 }
 
 /// Runs the migrations above the stored version, all in one transaction.
@@ -890,10 +1008,38 @@ fn check_schema(conn: &Connection) -> Result<(), DbError> {
     let triggers = st
         .query_map([], |r| r.get::<_, String>(0))?
         .collect::<Result<BTreeSet<_>, _>>()?;
+    if schema_objects(conn)? != reference_schema()? {
+        return Err(corrupt(
+            "the schema (tables, indexes, triggers) differs from this build's",
+        ));
+    }
     if let Some(missing) = schema::TRIGGERS.iter().find(|t| !triggers.contains(**t)) {
         return Err(corrupt(format!("trigger {missing} is missing")));
     }
     Ok(())
+}
+
+/// `(type, name, sql)` of every schema object.
+type SchemaObjects = BTreeSet<(String, String, Option<String>)>;
+
+/// Every table, index and trigger with its SQL text, SQLite's own objects left out.
+fn schema_objects(conn: &Connection) -> Result<SchemaObjects, DbError> {
+    let mut st = conn.prepare(
+        "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
+    )?;
+    let objects = st
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<BTreeSet<_>, _>>()?;
+    Ok(objects)
+}
+
+/// The schema this build writes: the migrations run in a database in memory.
+fn reference_schema() -> Result<SchemaObjects, DbError> {
+    let mem = Connection::open_in_memory()?;
+    for m in schema::MIGRATIONS {
+        mem.execute_batch(m.sql)?;
+    }
+    schema_objects(&mem)
 }
 
 /// Inserts or refreshes the `volume` row of `v` (identity: the serial) and returns its id.
