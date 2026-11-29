@@ -292,7 +292,8 @@ test.describe("swipe screen (US-22 to US-32, US-42)", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await startSorting(page);
     await page.keyboard.press("ArrowRight");
-    await expect(page.locator(".card-exit")).toHaveCSS("animation-name", "fade-out");
+    // The exit is a short fade (swipe-drag.spec.ts checks it has no tilt or travel).
+    await expect(page.locator(".card-exit")).toHaveCount(0);
     await page.keyboard.press("Shift+ArrowLeft");
     await page.keyboard.press("ArrowRight");
     await expect(page.locator(".toast")).toContainText("Press U to undo");

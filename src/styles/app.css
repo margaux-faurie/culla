@@ -473,6 +473,34 @@ kbd {
 
 .card-current {
   z-index: 1;
+  cursor: grab;
+}
+
+.card-current:active {
+  cursor: grabbing;
+}
+
+/* The cue while dragging (US-25): Motion sets its opacity from the drag. Keep is a sage outline and
+   a filled label, reject a dimmed photo and an outlined label, never colour alone (NFR-A11Y-08). */
+.card-lean {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  padding: var(--space-4);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.card-lean-keep {
+  justify-content: flex-start;
+  border: 4px solid var(--keep);
+}
+
+.card-lean-reject {
+  justify-content: flex-end;
+  background: rgb(12 11 10 / 0.55);
 }
 
 .card-kept {
@@ -484,18 +512,10 @@ kbd {
   opacity: 0.45;
 }
 
+/* The card leaving after a decision; Motion moves it (ADR 0015, swipe/drag.ts). */
 .card-exit {
   z-index: 2;
   pointer-events: none;
-  animation: 300ms ease-in forwards;
-}
-
-.card-exit-keep {
-  animation-name: exit-right;
-}
-
-.card-exit-reject {
-  animation-name: exit-left;
 }
 
 .card-shake-a {
@@ -1539,20 +1559,6 @@ kbd {
   }
 }
 
-@keyframes exit-right {
-  to {
-    transform: translateX(60vw) rotate(12deg);
-    opacity: 0;
-  }
-}
-
-@keyframes exit-left {
-  to {
-    transform: translateX(-60vw) rotate(-12deg);
-    opacity: 0;
-  }
-}
-
 @keyframes shake-a {
   20%,
   60% {
@@ -1587,12 +1593,6 @@ kbd {
   }
 }
 
-@keyframes fade-out {
-  to {
-    opacity: 0;
-  }
-}
-
 @keyframes cue {
   from {
     outline: 3px solid var(--ink);
@@ -1600,14 +1600,9 @@ kbd {
   }
 }
 
-/* NFR-A11Y-05: the exit becomes a fade of at most 150 ms; the shake becomes a still outline cue. */
+/* NFR-A11Y-05: the shake becomes a still outline cue. The exit's 120 ms fade and the drag without a
+   tilt or a spring are Motion's (swipe/drag.ts). */
 @media (prefers-reduced-motion: reduce) {
-  .card-exit,
-  .card-exit-keep,
-  .card-exit-reject {
-    animation: fade-out 120ms linear forwards;
-  }
-
   .card-shake-a,
   .card-shake-b {
     animation: cue 600ms step-end;
