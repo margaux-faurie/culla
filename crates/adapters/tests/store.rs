@@ -1198,7 +1198,7 @@ fn a_cancel_is_recorded_and_survives_a_reopen() {
     let mut asks = 0;
     let mut halt = || {
         asks += 1;
-        (asks == 2).then_some(Halt::Cancel)
+        (asks == 3).then_some(Halt::Cancel)
     };
     assert_eq!(
         run(&mut j, &mut disk, &mut ps, &mut halt).unwrap(),
@@ -1219,5 +1219,15 @@ fn a_cancel_is_recorded_and_survives_a_reopen() {
     );
     ps.close(&mut stored, Outcome::Cancelled).unwrap();
     assert_eq!(ps.status().unwrap(), PlanStatus::Cancelled);
-    assert_eq!(db.journal(plan).unwrap(), stored);
+    // Read back after the close: the same operations and progress; a closed plan is no longer
+    // `stopping`.
+    let closed = db.journal(plan).unwrap();
+    assert!(!closed.stopping());
+    assert_eq!(closed.ops(), stored.ops());
+    for i in 0..stored.ops().len() {
+        assert_eq!(closed.progress(i), stored.progress(i));
+        assert!(
+            stored.progress(i).state().is_final() || stored.progress(i).state() == OpState::Pending
+        );
+    }
 }
