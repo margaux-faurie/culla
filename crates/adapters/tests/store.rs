@@ -1353,8 +1353,9 @@ fn seen_file(op: &Op) -> FileSeen {
 
 /// INV-13, write-ahead (file-engine §2.2, §9.2): the crash image taken inside a disk step
 /// already holds the entry that names the step (the intent before a rename or a copy, H1
-/// before the verify and the commit, every member committed before a source removal), so the
-/// journal is durable before the step can change the disk.
+/// before the verify and the commit, the removed operation's own commit before a source
+/// removal), so the journal is durable before the step can change the disk. That every member
+/// of the group is committed first (INV-12) is asserted by the core's fake, not here.
 fn assert_write_ahead(image: &Path, plan: PlanId, op: &Op, call: &Call) {
     let db = SessionDb::open_at(image, &source(), &card()).unwrap();
     let j = db.journal(plan).unwrap();
