@@ -71,11 +71,12 @@ export function dragRotation(x: number, cardWidth: number, reducedMotion: boolea
 }
 
 /** A card's position and look at one end of its exit (Motion's `initial` and `animate`). */
-export interface CardPose {
+// A type, not an interface, so it fits Motion's targets (an interface has no index signature).
+export type CardPose = {
   readonly x: number;
   readonly rotate: number;
   readonly opacity: number;
-}
+};
 
 export interface ExitMotion {
   readonly from: CardPose;
