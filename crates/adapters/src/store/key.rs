@@ -16,13 +16,12 @@ use culla_core::volume::SourceKey;
 pub fn file_key(key: &SourceKey) -> String {
     const OFFSET: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
     const PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_013b;
+    let mut bytes = b"culla-session-v1\0".to_vec();
+    bytes.extend_from_slice(&key.serial.to_le_bytes());
+    bytes.extend_from_slice(key.rel_key.as_bytes());
     let mut h = OFFSET;
-    let bytes = b"culla-session-v1\0"
-        .iter()
-        .chain(key.serial.to_le_bytes().iter())
-        .chain(key.rel_key.as_bytes());
     for b in bytes {
-        h ^= u128::from(*b);
+        h ^= u128::from(b);
         h = h.wrapping_mul(PRIME);
     }
     format!("{h:032x}")

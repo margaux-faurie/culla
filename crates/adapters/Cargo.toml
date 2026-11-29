@@ -20,9 +20,10 @@ turbojpeg = { version = "1", default-features = false, features = ["cmake"] }
 # Preview resize (ADR 0012). MIT OR Apache-2.0. Pure Rust, SIMD picked at run time.
 fast_image_resize = { version = "5", default-features = false }
 # Session store (ADR 0009, `store`). MIT, with libsqlite3-sys (MIT) building the bundled SQLite
-# (public domain) with `cc`: no system SQLite, the same version on every PC. Added with
+# (public domain) with `cc`: no system SQLite, the same version on every PC. 0.41 at least:
+# its SQLite 3.54 fixes RUSTSEC-2026-0459 (a -wal with another page size). Added with
 # Margaux's OK in chat (29 Nov 2026).
-rusqlite = { version = "0.40.2", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 
 [target.'cfg(windows)'.dependencies]
 # Read-only Win32 lookups in `winfs` (volume identity, time zone). MIT OR Apache-2.0. Already in
