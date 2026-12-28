@@ -3,29 +3,27 @@ status: accepted
 date: 2026-12-28
 ---
 
-# Agent reviews leave an audit trail on the PR; Claude security review runs on own-branch PRs
+# Agent reviews leave an audit trail on the PR, checked in CI
 
 ## Context and problem statement
 
-Every PR gets read-only reviewer agents (spec, safety, security), but they ran inside agent sessions and left no record in GitHub. An audit could not tell which reviewer read which commit, or what it found. Anthropic also publishes GitHub Actions for Claude review and security review that the repository did not use. Margaux approved the hardening plan on 28 Dec 2026, in chat.
+Every PR gets read-only reviewer agents (spec, safety, security), but they ran inside agent sessions and left no record in GitHub. An audit could not tell which reviewer read which commit, or what it found. Margaux approved the hardening plan in outline on 28 Dec 2026, in chat; the details here are proposed by the agent.
 
 ## Considered options
 
 * Keep reviews inside sessions, no record
-* Post each verdict on the PR, gate merges on it in CI, and add Anthropic's review actions
-* Replace the session agents with the CI actions only
+* Post each verdict on the PR and check it in CI
+* Replace the session agents with CI review actions only (ADR 0031 adds those as a second pass)
 
 ## Decision outcome
 
-Chosen option: "post each verdict on the PR, gate merges on it in CI, and add Anthropic's review actions", because it keeps the project's own reviewers (which know the spec and invariants) and adds a record and a second, independent pass.
+Chosen option: "post each verdict on the PR and check it in CI", because it keeps the project's own reviewers, which know the spec and invariants, and adds a record.
 
 * The `review-pr` skill posts one comment per reviewer, its first line a marker with the agent, the head SHA and the verdict.
-* A CI check (`Agent reviews`, [hardening-plan.md](../hardening-plan.md) A2) counts only unedited first-line markers from an allowlisted login for the head SHA, reports through a commit status, and never runs PR code.
-* `claude-code-security-review` runs on PRs from this repository only; `claude-code-action` runs on `@claude` mentions by Margaux on such PRs only; both with `permissions: {}` at the top and least privilege per job.
+* A CI check (`Agent reviews`, [hardening-plan.md](../hardening-plan.md) A2) counts only unedited first-line markers from an allowlisted login for the head SHA, runs its script from the default branch, never runs PR code, and reports through a commit status the ruleset expects from GitHub Actions.
 
 ### Consequences
 
 * Good, because each merge shows which reviewers read which commit and what they found.
-* Good, because the CI security review is a pass the authoring session did not run.
 * Bad, because the comments are posted under the author's own identity: they are an audit trail, not proof of independence. Code-owner review stays the gate.
-* Bad, because the CI actions are billed per run and need a `CLAUDE_API_KEY` secret.
+* Bad, because agents and Margaux share a login until a bot account exists, so the check cannot tell who posted.

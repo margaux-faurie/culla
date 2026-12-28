@@ -34,4 +34,5 @@ One decision per file, in [MADR 4](https://adr.github.io/madr/) minimal format. 
 | [0027](0027-scan-edge-cases-left-out-of-grouping.md) | Never split a shot: ambiguous groups, held-back folders, scan caps, walk placement (refines 0007) | accepted |
 | [0028](0028-capture-time-sources-and-order.md) | Capture time: DateTimeOriginal, then CreateDate, then the file time; camera-local order with filename tie-breaks (refines 0011) | accepted |
 | [0029](0029-start-from-the-folder-choose-keep-route-on-review.md) | Start sorting from the folder; choose move or copy and the destination on review | accepted |
-| [0030](0030-agent-review-audit-trail-and-ci-security-review.md) | Agent reviews leave an audit trail on the PR; Claude security review runs on own-branch PRs | accepted |
+| [0030](0030-agent-review-audit-trail-and-ci-security-review.md) | Agent reviews leave an audit trail on the PR, checked in CI | accepted |
+| [0031](0031-claude-review-actions-in-ci.md) | Claude review actions run in CI on own-branch PRs only | accepted |
