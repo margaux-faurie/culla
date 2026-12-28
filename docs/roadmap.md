@@ -171,7 +171,7 @@ Key numbers used in exit criteria below are repeated from [nfr.md](nfr.md) and [
   - Install guide matches the published release; install video published.
   - Demo video current (proposed, awaiting Margaux, SPEC §10): `docs/assets/video/pending.md` is empty and the video was re-rendered from the release commit (`node docs/assets/video/hash.mjs --check` says "The video was rendered from these screens."; [videos.md](videos.md#keeping-the-video-current)).
   - v1.0 published.
-- **Author:** generate and store the updater signing key; approve and publish the release; submit the SignPath application; write the blog post; add the checksum and attestation steps to the release workflow (protected path); approve the install video, record its voice-over or approve a text-to-speech voice (or choose captions only), and publish it.
+- **Author:** generate and store the updater signing key; approve and publish the release; submit the SignPath application; write the blog post; add the checksum, attestation and SBOM steps to the release workflow (protected path); approve the install video, record its voice-over or approve a text-to-speech voice (or choose captions only), and publish it.
 
 After v1.0: winget manifest, then the v2 candidates in [SPEC.md](SPEC.md) section 8.
 
@@ -191,7 +191,7 @@ After v1.0: winget manifest, then the v2 candidates in [SPEC.md](SPEC.md) sectio
 | Decide the video proposals: lengths, bilingual captions, voice-over or captions only, extra places beyond the demo site's install page ([SPEC.md](SPEC.md) section 10) | M5 start |
 | Approve the demo video script, record the voice-over or approve a text-to-speech voice, publish the demo video ([videos.md](videos.md)) | M5 |
 | Decide the install folder versus the data folder, and the release assets (`SHA256SUMS`, attestations) ([SPEC.md](SPEC.md) section 10) | M6 start |
-| Add checksums and build attestations to the release workflow (protected path) | M6 |
+| Add checksums, build attestations and the SBOM to the release workflow (protected path) | M6 |
 | Approve the install video, record its voice-over or approve a text-to-speech voice, publish it on the demo site's install page ([videos.md](videos.md)) | M6 |
 | Updater key custody, release approval, SignPath application | M6 |
 | Repository settings in [hardening-plan.md](hardening-plan.md) (items C, D, E), and a protected session for its CI items | Now |

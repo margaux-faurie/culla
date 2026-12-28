@@ -6,14 +6,14 @@ argument-hint: "[PR number]"
 
 Review PR `#$ARGUMENTS` with the read-only reviewers in `.claude/agents/` and record the result on GitHub. The reviewers judge; this skill only runs them and writes down what they said.
 
-1. **Get the diff and the head commit.** `gh api repos/margaux-faurie/culla/pulls/$ARGUMENTS --jq .head.sha` and `git diff origin/main...HEAD --stat`, then the full diff. Note the head SHA: a verdict only counts for that commit.
+1. **Get the diff and the head commit.** `git fetch origin`, then `gh api repos/margaux-faurie/culla/pulls/$ARGUMENTS --jq .head.sha`. Stop unless `git rev-parse HEAD` equals that SHA (check out the PR branch and pull first). Write the diff to a file with `git diff origin/main...HEAD > /tmp/pr$ARGUMENTS.diff`. A verdict only counts for that commit.
 2. **Pick the reviewers.**
    - `spec-reviewer`: always.
    - `safety-reviewer`: the diff touches plan, preflight, journal, apply, resume, recovery, `winfs`, the store or any file operation.
    - `security-reviewer`: the diff touches `src-tauri`, the IPC surface, the `culla://` scheme, CSP or headers, parsers of untrusted files, dependencies or lockfiles, CI workflows, the demo build or deploy.
    - Unsure: run it.
 3. **Run each one with a fresh context.** Pass the diff (or the changed files and the PR description), never your own summary of what the change does, so the reviewer reads the code and not your intent.
-4. **Post one comment per reviewer** with `gh api repos/margaux-faurie/culla/issues/$ARGUMENTS/comments -f body=...`. The first line is a machine-readable marker, then the findings in plain words:
+4. **Post one comment per reviewer.** Write the body to a file and post it with `gh api repos/margaux-faurie/culla/issues/$ARGUMENTS/comments -F body=@<file>`, never inline: findings quote names and diff text that the shell could expand. The first line is a machine-readable marker, then the findings in plain words:
 
    ```markdown
    <!-- culla-review agent=spec-reviewer sha=<head sha> verdict=approve -->
@@ -22,8 +22,8 @@ Review PR `#$ARGUMENTS` with the read-only reviewers in `.claude/agents/` and re
    - Findings, most severe first, each with file and line, or "No findings."
    ```
 
-   `verdict` is `approve` (no blocking finding) or `changes` (at least one). Copy the reviewer's findings; don't soften, merge or drop any.
-5. **Fix and re-review.** Fix every blocking finding in the same PR, push, and run this skill again: the new comments carry the new head SHA. Old comments stay as the record.
-6. **Merge only when** every reviewer picked in step 2 has an `approve` comment for the current head SHA, CI is green, and, for PRs touching `src-tauri`, `winfs`, CI or dependencies, Margaux has said OK in chat.
+   `verdict` comes straight from the reviewer's first line: `APPROVE` gives `approve`, `CHANGES REQUESTED` gives `changes`. Copy the reviewer's findings; don't soften, merge or drop any. Never edit a review comment after posting it: an edited comment does not count.
+5. **Fix and re-review.** Fix every blocker and major finding in the same PR (minors too unless there is a reason not to, said in the PR), push, and run this skill again: the new comments carry the new head SHA. Old comments stay as the record.
+6. **Merge only when** every reviewer picked in step 2 has an `approve` comment for the current head SHA, CI is green, code-owner review is in where the ruleset requires it (`.github/CODEOWNERS`: every protected path, `/.github/` and `/.claude/`), and, for PRs touching `src-tauri`, `winfs`, CI or dependencies, Margaux has said OK in chat. The comments are an audit trail, not a security control: they are posted under the PR author's identity.
 
 Never post a verdict the reviewer did not give, and never edit or delete an earlier review comment.
