@@ -161,7 +161,7 @@ Key numbers used in exit criteria below are repeated from [nfr.md](nfr.md) and [
   - Uninstaller option "remove my Culla data" ([SPEC.md](SPEC.md) section 5.1), US-43.
   - Final benchmark re-run on H-2.
   - Install guide [install.md](install.md) checked against the release candidate: asset name, `SHA256SUMS`, build attestations, SmartScreen wording, installer pages, uninstall option; "(from the first release)" marks removed.
-  - Release assets: installer, `SHA256SUMS`, build provenance attestations (SPEC §10) and a CycloneDX SBOM ([hardening-plan.md](hardening-plan.md) item G).
+  - Release assets: installer, `SHA256SUMS`, build provenance attestations (SPEC §10) and an SBOM (CycloneDX proposed, SPEC §10; [hardening-plan.md](hardening-plan.md) item G).
   - Install video (about 45 s, captions in English and French) filmed on a clean Windows 11 account with the release candidate, per [videos.md](videos.md), and published on the demo site's install page; the page's release entry (`src/install/status.ts`) filled in.
 - **Exit criteria:**
   - Release candidate installed on a clean Windows 11 account without admin rights; updater moves it to a newer test build.

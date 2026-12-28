@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: proposed
 date: 2026-12-28
 ---
 
@@ -20,8 +20,8 @@ The project's reviewer agents run in the same sessions that write the code. Anth
 Chosen option: "both actions, own-branch PRs only, the on-request one behind a protected environment", because it adds an independent pass without letting fork code, Dependabot runs or agent comments reach the key.
 
 * Details and the settings to make: [hardening-plan.md](../hardening-plan.md) B1, B2; threat model T12e.
-* The security review never runs on fork PRs or Dependabot runs and may only read and comment.
-* The on-request action runs only after Margaux approves its environment, which holds the key; a login check would not do, because agents post under her login.
+* The security review never runs on fork PRs or Dependabot PRs (checked on the PR author, not only the actor) and may only read and comment.
+* The on-request action runs only after Margaux approves its environment, which holds the key; a login check would not do, because agents post under her login. It cannot push.
 
 ### Consequences
 
