@@ -326,5 +326,5 @@ Copy of the PR template checklist.
 - [ ] No network call added (privacy rule in [nfr.md](nfr.md)).
 - [ ] If a decision changed: ADR added or updated in `docs/adr/`. If a budget moved: [nfr.md](nfr.md) updated.
 - [ ] `CLAUDE.md` updated if a command, the layout, an invariant or a convention changed.
-- [ ] Read-only reviewer agent pass (correctness, safety invariants, spec consistency) with findings fixed in the same PR.
+- [ ] Read-only reviewer agent pass (correctness, safety invariants, spec consistency) with findings fixed in the same PR; each verdict posted on the PR for the head commit (`review-pr` skill).
 - [ ] Conventional Commit title.
