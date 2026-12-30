@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { blockingViolations, rememberKeepMode, tabUntil, tally } from "./helpers";
+import { blockingViolations, rememberKeepMode, START_BUTTON, tabUntil, tally } from "./helpers";
 
 const swipe = (page: Page) => page.getByRole("main", { name: "Sort photos" });
 const position = (page: Page) => page.locator(".swipe-tally .strong");
@@ -9,7 +9,7 @@ const recent2026 = (page: Page) => page.getByRole("button", { name: /^2026/ });
 async function sortThenReload(page: Page, scenario: string | null = null) {
   await rememberKeepMode(page, "move");
   await page.goto(scenario === null ? "/" : `/?scenario=${scenario}`);
-  await page.getByRole("button", { name: "Choose a folder" }).click();
+  await page.getByRole("button", { name: START_BUTTON }).click();
   await expect(swipe(page)).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
@@ -46,7 +46,7 @@ test.describe("resume a session (US-37, proposed in SPEC §10)", () => {
 
   test("Choose a folder on a folder in progress resumes it too", async ({ page }) => {
     await sortThenReload(page);
-    await page.getByRole("button", { name: "Choose a folder" }).click();
+    await page.getByRole("button", { name: START_BUTTON }).click();
     await expect(swipe(page)).toBeFocused();
     await expect(tally(page, "kept")).toHaveText("2 kept");
     // A new decision is saved on top of the resumed ones.
@@ -92,13 +92,13 @@ test.describe("resume a session (US-37, proposed in SPEC §10)", () => {
     await expect(tally(page, "undecided")).toHaveText("24 undecided");
     await expect(page.getByRole("button", { name: "Start over" })).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Recent folders" })).toBeVisible();
+    await expect(page.getByRole("button", { name: START_BUTTON })).toBeVisible();
     await expect(recent2026(page)).toHaveCount(0);
   });
 
   test("a new session has no Start over", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Choose a folder" }).click();
+    await page.getByRole("button", { name: START_BUTTON }).click();
     await expect(swipe(page)).toBeFocused();
     await expect(page.getByRole("button", { name: "Start over" })).toHaveCount(0);
   });

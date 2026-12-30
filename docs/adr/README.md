@@ -36,3 +36,4 @@ One decision per file, in [MADR 4](https://adr.github.io/madr/) minimal format. 
 | [0029](0029-start-from-the-folder-choose-keep-route-on-review.md) | Start sorting from the folder; choose move or copy and the destination on review | accepted |
 | [0030](0030-agent-review-audit-trail-and-ci-security-review.md) | Agent reviews leave an audit trail on the PR, checked in CI | accepted |
 | [0031](0031-claude-review-actions-in-ci.md) | Claude review actions run in CI on own-branch PRs only | proposed |
+| [0032](0032-the-demo-explains-itself.md) | The web demo explains itself, through one edition module | accepted |

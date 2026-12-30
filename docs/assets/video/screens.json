@@ -9,6 +9,7 @@
     "src/swipe/**",
     "src/review/**",
     "src/apply/**",
+    "src/edition/**",
     "src/route/**",
     "src/styles/**",
     "src/backend/demo*.ts",

@@ -5,6 +5,7 @@ import {
   branch,
   chooseKeepMode,
   openFold,
+  START_BUTTON,
   startSorting,
   tabUntil,
   tally,
@@ -476,7 +477,7 @@ test.describe("move or copy and the destination on review (decided by Margaux 28
   test("a remembered destination on a missing drive is not available until changed", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/?scenario=recent-folders");
     await page.getByRole("button", { name: /^Alps/ }).click();
     await expect(page.getByRole("main", { name: "Sort photos" })).toBeFocused();
     await expect(page.getByText("You choose where on Review")).toBeVisible();
@@ -503,7 +504,7 @@ test.describe("move or copy and the destination on review (decided by Margaux 28
     await page.keyboard.press("Enter");
     await chooseKeepMode(page, "Copy");
     await page.reload();
-    await page.getByRole("button", { name: "Choose a folder" }).click();
+    await page.getByRole("button", { name: START_BUTTON }).click();
     await expect(page.getByRole("main", { name: "Sort photos" })).toBeFocused();
     await expect(
       page.getByText("copied to D:\\Photos\\Selects 2026", { exact: true }),

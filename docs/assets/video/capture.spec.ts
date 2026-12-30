@@ -278,7 +278,7 @@ test("film the 30 s demo video (docs/videos.md (a))", async ({ page }) => {
   await page.addInitScript(PAGE_HELPERS);
   await page.clock.install();
   await page.goto("/");
-  await page.getByRole("button", { name: "Choose a folder" }).click();
+  await page.getByRole("button", { name: "Try it with 24 sample photos" }).click();
   await expect(page.locator(".action-row")).toBeVisible();
   await expect
     .poll(() => page.evaluate("document.querySelector('.card-current img').complete"))

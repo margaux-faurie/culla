@@ -1,5 +1,6 @@
 import { useReducedMotion } from "motion/react";
 import { type Dispatch, useEffect, useMemo, useRef, useState } from "react";
+import { SWIPE_NOTE } from "#edition";
 import { useBackend } from "../backend/context";
 import type { SessionInfo, SessionPhoto } from "../backend/types";
 import type { GroupState, Verdict } from "../decisions/events";
@@ -371,7 +372,7 @@ export function SwipeScreen(props: SwipeScreenProps) {
             <h1 className="brand">Culla</h1>
             <span className="muted">{folderPath}</span>
             <span className="visually-hidden">. </span>
-            <span className="pill pill-quiet">No files have moved yet</span>
+            <span className="pill pill-quiet">{SWIPE_NOTE}</span>
             {props.onStartOver !== undefined && (
               <button
                 type="button"

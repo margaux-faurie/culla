@@ -64,6 +64,7 @@ kbd {
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
 .subtitle {
@@ -222,6 +223,73 @@ kbd {
   gap: var(--space-4);
   min-width: 0;
   max-width: 640px;
+}
+
+/* The demo's picture of a swipe: one photo each way, the next one between them. */
+.start-picture {
+  position: relative;
+  flex: 1 1 420px;
+  align-self: center;
+  height: 460px;
+  min-width: 0;
+}
+
+.start-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(62%, 420px);
+  aspect-ratio: 3 / 2;
+  margin: 0;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.start-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.start-card figcaption {
+  position: absolute;
+  top: var(--space-4);
+}
+
+.start-card-reject {
+  transform: translate(-88%, -62%) rotate(-10deg);
+}
+
+.start-card-reject img {
+  opacity: 0.6;
+}
+
+.start-card-reject figcaption {
+  left: var(--space-4);
+}
+
+.start-card-keep {
+  transform: translate(-12%, -62%) rotate(10deg);
+}
+
+.start-card-keep figcaption {
+  right: var(--space-4);
+}
+
+.start-card-next {
+  transform: translate(-50%, -26%);
+}
+
+@media (max-width: 960px) {
+  .start-picture {
+    flex-basis: 100%;
+    height: 260px;
+  }
+
+  .start-card {
+    width: min(50%, 240px);
+  }
 }
 
 .recents {
@@ -466,9 +534,10 @@ kbd {
   user-select: none;
 }
 
+/* Mounted so its image is ready, but not seen: a portrait photo would stick out behind the current
+   landscape one (Margaux, 30 Dec 2026). */
 .card-next {
-  transform: translateY(14px) scale(0.97);
-  opacity: 0.35;
+  opacity: 0;
 }
 
 .card-current {
@@ -757,6 +826,71 @@ kbd {
 
 .end-card .muted {
   margin: 0;
+}
+
+/* Phones and other touch screens: no key hints (there are no keys), and the photo with both buttons
+   fits the screen without scrolling. */
+@media (pointer: coarse) {
+  .swipe .hints,
+  .swipe .actions kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .swipe {
+    height: 100dvh;
+    min-height: 480px;
+  }
+
+  .swipe-header {
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-3) var(--space-4) 0;
+  }
+
+  .swipe-where,
+  .swipe-tally {
+    gap: var(--space-1) var(--space-3);
+    font-size: 14px;
+  }
+
+  .toast-slot {
+    min-height: 40px;
+    padding: 0 var(--space-4);
+  }
+
+  .stage {
+    min-height: 0;
+    padding: 0 var(--space-4);
+  }
+
+  .card img {
+    max-height: calc(100dvh - 330px);
+  }
+
+  .actions {
+    padding: var(--space-3) var(--space-4) var(--space-4);
+  }
+
+  .actions .action-row {
+    flex-wrap: nowrap;
+    align-self: stretch;
+  }
+
+  .actions .action {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .actions .action .button {
+    width: 100%;
+    padding: 0 var(--space-3);
+  }
+
+  .hints {
+    gap: var(--space-2) var(--space-4);
+    padding: 0 var(--space-4) var(--space-3);
+  }
 }
 
 /* Shortcut overlay. */
@@ -1608,10 +1742,6 @@ kbd {
     animation: cue 600ms step-end;
   }
 
-  .card-next {
-    transform: none;
-  }
-
   .toast,
   .dots span {
     animation: none;
@@ -1622,9 +1752,30 @@ kbd {
   }
 }
 
-/* Footer link of the demo start screen ("Download and install"), and the install page header. */
+/* The end of the demo, under the report. */
+
+.after-report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.after-report-text {
+  margin: 0;
+}
+
+.after-report a.button {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* Footer links of the demo start screen, and the install page header. */
 
 .start-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
   margin-top: auto;
   font-size: 15px;
 }

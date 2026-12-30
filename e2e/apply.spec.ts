@@ -5,6 +5,7 @@ import {
   branch,
   openFold,
   rememberKeepMode,
+  START_BUTTON,
   startSorting,
   tabUntil,
 } from "./helpers";
@@ -80,7 +81,7 @@ test.describe("apply screen (US-36)", () => {
     await expect(openLog).toBeFocused();
 
     await page.getByRole("button", { name: "Done" }).click();
-    await expect(page.getByRole("button", { name: "Choose a folder" })).toBeVisible();
+    await expect(page.getByRole("button", { name: START_BUTTON })).toBeVisible();
   });
 
   test("pause is acknowledged at once, taken after the current file, and Continue carries on", async ({
@@ -264,9 +265,9 @@ test.describe("apply screen (US-36)", () => {
     await rememberKeepMode(page, "move");
     await page.goto("/?scenario=slow");
     // Tab only once the screen is drawn, or it lands nowhere.
-    await expect(page.getByRole("button", { name: "Choose a folder" })).toBeVisible();
+    await expect(page.getByRole("button", { name: START_BUTTON })).toBeVisible();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Choose a folder" })).toBeFocused();
+    await expect(page.getByRole("button", { name: START_BUTTON })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("main", { name: "Sort photos" })).toBeFocused();
     await page.keyboard.press("ArrowRight");
@@ -296,7 +297,7 @@ test.describe("apply screen (US-36)", () => {
     await tabUntil(page, ".report-actions .button-primary");
     await expect(page.getByRole("button", { name: "Done" })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: "Choose a folder" })).toBeVisible();
+    await expect(page.getByRole("button", { name: START_BUTTON })).toBeVisible();
   });
 
   test("works with reduced motion: the bar jumps instead of easing", async ({ page }) => {
@@ -342,7 +343,7 @@ test.describe("an apply interrupted at launch (US-38)", () => {
     await page.getByRole("button", { name: "Close" }).click();
     await expect(page.getByRole("button", { name: "Apply remaining" })).toHaveCount(0);
     await page.getByRole("button", { name: "Done" }).click();
-    await expect(page.getByRole("button", { name: "Choose a folder" })).toBeVisible();
+    await expect(page.getByRole("button", { name: START_BUTTON })).toBeVisible();
   });
 
   test("waits for the card and touches nothing until it is back", async ({ page }) => {

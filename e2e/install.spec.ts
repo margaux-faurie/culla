@@ -4,7 +4,7 @@ import { blockingViolations } from "./helpers";
 test.describe("download and install page (SPEC §2, docs/install.md)", () => {
   test("the demo links to it", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Download and install" }).click();
+    await page.getByRole("link", { name: "About the Windows app" }).click();
     await expect(
       page.getByRole("heading", { level: 1, name: "Install Culla on Windows 11" }),
     ).toBeVisible();

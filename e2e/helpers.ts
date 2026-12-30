@@ -41,6 +41,9 @@ export async function rememberKeepMode(page: Page, keepMode: "move" | "copy") {
   );
 }
 
+/** The demo's start button (`src/edition/demo.tsx`); the app's says "Choose a folder". */
+export const START_BUTTON = "Try it with 24 sample photos";
+
 export interface StartOptions {
   /** A demo scenario (`?scenario=`, demo only). */
   readonly scenario?: string | null;
@@ -56,7 +59,7 @@ export async function startSorting(page: Page, options: StartOptions = {}) {
   }
   const scenario = options.scenario ?? null;
   await page.goto(scenario === null ? "/" : `/?scenario=${scenario}`);
-  await page.getByRole("button", { name: "Choose a folder" }).click();
+  await page.getByRole("button", { name: START_BUTTON }).click();
   await expect(page.getByRole("main", { name: "Sort photos" })).toBeFocused();
 }
 
