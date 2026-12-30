@@ -535,7 +535,7 @@ kbd {
 }
 
 /* Mounted so its image is ready, but not seen: a portrait photo would stick out behind the current
-   landscape one (Margaux, 30 Dec 2026). */
+   landscape one (SPEC §10, "Clearer demo"). */
 .card-next {
   opacity: 0;
 }

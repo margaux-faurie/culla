@@ -13,7 +13,7 @@ test.describe("start screen (US-21, US-44; decided by Margaux 28 Nov 2026)", () 
     ).toBeVisible();
     await expect(page.getByText("never touches your files")).toBeVisible();
     await expect(page.getByRole("button", { name: START_BUTTON })).toBeVisible();
-    // A first visit has no folders yet, so no list (Margaux, 30 Dec 2026).
+    // A first visit has no folders yet, so no list (ADR 0032).
     await expect(page.getByRole("heading", { name: "Recent folders" })).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Where your photos will go" })).toBeHidden();
     await expect(page.getByRole("button", { name: "Start sorting" })).toHaveCount(0);

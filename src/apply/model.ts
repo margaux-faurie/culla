@@ -475,3 +475,9 @@ export function reportActions(report: ApplyReport): ReportActions {
     remaining: report.groups.filter((g) => outcomeOf(g) === "notStarted").length,
   };
 }
+
+/** The apply ran to its end and no action is left to offer. */
+export function nothingLeft(report: ApplyReport): boolean {
+  const { retry, finish, remaining } = reportActions(report);
+  return report.end !== "cancelled" && retry + finish + remaining === 0;
+}

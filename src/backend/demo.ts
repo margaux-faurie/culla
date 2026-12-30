@@ -658,7 +658,7 @@ export function createBackend(options: DemoOptions = {}): Backend {
     version: () => Promise.resolve("demo"),
 
     // The folder the dialog picks joins the list, first, once it has a session (US-44). A first
-    // visit lists nothing (Margaux, 30 Dec 2026): made-up folders only puzzled visitors.
+    // visit lists nothing (ADR 0032): made-up folders only puzzled visitors.
     recentSources: () =>
       Promise.resolve(
         [

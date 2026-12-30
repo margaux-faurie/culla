@@ -25,6 +25,7 @@ import {
   haltText,
   interruptedText,
   missingText,
+  nothingLeft,
   outcomeNote,
   outcomeTitle,
   POLL_MS,
@@ -364,7 +365,7 @@ export function ApplyScreen(props: ApplyScreenProps) {
           </ShortRoute>
         )}
 
-        {report !== null && <AfterReport />}
+        {report !== null && nothingLeft(report) && <AfterReport />}
 
         <p className="visually-hidden" role="status">
           {announcement}

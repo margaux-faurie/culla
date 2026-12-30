@@ -10,7 +10,7 @@ import { resetDemo } from "./reset";
 
 export const START = {
   title: "Sort a photo shoot with a swipe",
-  lead: "Culla is a Windows app for photographers. Swipe right to keep, left to reject, then move everything in one go. This demo uses sample photos and never touches your files.",
+  lead: "Culla is a Windows app for photographers. Swipe right to keep, left to reject, then review and apply it all in one go. This demo uses sample photos and never touches your files.",
   action: "Try it with 24 sample photos",
 } as const;
 
@@ -58,7 +58,8 @@ export function AfterReport() {
         That was the whole demo
       </h2>
       <p className="after-report-text">
-        On your PC, Culla does this with your own folders, JPEG and RAW together.
+        The Windows app will do this with your own folders, JPEG and RAW together. It is not
+        released yet.
       </p>
       <div className="report-actions">
         <button type="button" className="button button-outline" onClick={resetDemo}>

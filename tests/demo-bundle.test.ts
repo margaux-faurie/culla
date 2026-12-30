@@ -50,6 +50,22 @@ describe("backend selection at build time", () => {
   });
 });
 
+// ADR 0032: the demo's words, sample images and backend never reach the app.
+const demoModules = (ids: string[]) =>
+  ids.filter((id) => /\/src\/(edition\/(demo|reset)\.|backend\/demo)/.test(id));
+
+describe("edition selection at build time", () => {
+  it("keeps the demo's edition and backend out of the app", { timeout: 60_000 }, async () => {
+    const desktop = await bundled("desktop");
+    expect(demoModules(desktop.moduleIds)).toEqual([]);
+    expect(desktop.assets.filter((name) => /scene-|full-/.test(name))).toEqual([]);
+    expect(desktop.code).toContain("What do you want to sort?");
+    // Control: the demo has them.
+    const demo = await bundled("demo");
+    expect(demoModules(demo.moduleIds).length).toBeGreaterThan(0);
+  });
+});
+
 // SPEC §2 (28 Nov 2026): the demo site carries the download and install page, built from
 // docs/install.md; the desktop app does not.
 const installModules = (ids: string[]) =>

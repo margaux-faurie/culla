@@ -15,6 +15,7 @@ import {
   groupReason,
   haltText,
   interruptedText,
+  nothingLeft,
   outcomeOf,
   pausedText,
   percent,
@@ -254,6 +255,9 @@ describe("apply report (US-36, file-engine §9.6)", () => {
       "1 photo held back",
     ]);
     expect(reportActions(all)).toEqual({ retry: 2, finish: 1, remaining: 1 });
+    expect(nothingLeft(all)).toBe(false);
+    expect(nothingLeft(report([done]))).toBe(true);
+    expect(nothingLeft(report([done, kept]))).toBe(false);
   });
 
   it("titles and leads the report by how it ended", () => {
