@@ -13,7 +13,6 @@ import type {
   DestinationSummary,
   HeldPhoto,
   HoldReason,
-  KeepMode,
   OperationKind,
   OtherFile,
   PlanWarning,
@@ -50,9 +49,10 @@ export const canApply = (plan: ReviewPlan): boolean =>
 
 /**
  * The primary button and the confirm button: "Move 138 photos" when every planned photo moves (the
- * canvas), "Apply to 138 photos" when some are copied (proposed, US-35).
+ * canvas), "Apply to 138 photos" when some are copied (proposed, US-35), "Apply" when none is.
  */
 export function primaryLabel(plan: ReviewPlan): string {
+  if (plannedPhotos(plan) === 0) return "Apply";
   const photos = count(plannedPhotos(plan), "photo");
   return allMove(plan) ? `Move ${photos}` : `Apply to ${photos}`;
 }
@@ -71,30 +71,14 @@ export function disabledReason(plan: ReviewPlan): string | null {
 }
 
 /**
- * Why Apply waits for the kept photos' route, once the backend said the plan needs one (a
- * `NoKeepRouteError`: kept photos that would get operations, SPEC §10 plan() (c)). Move or copy and
- * a connected destination are set on the review screen, the first time by hand (decided by Margaux
- * 28 Nov 2026). Wording proposed by the agent (SPEC §10, "Simple start").
+ * Why Apply waits for the kept photos' destination, once the backend said the plan needs one (a
+ * `NoKeepRouteError`: kept photos that would get operations, SPEC §10 plan() (c)). Move or copy is
+ * always set (copy the first time, decided by Margaux 30 Dec 2026).
  */
-export function keepRouteHint(
-  keepMode: KeepMode | null,
-  destination: DestinationSummary | null,
-): string {
-  const noDestination = destination === null;
-  const unplugged = destination !== null && !destination.available;
-  if (keepMode === null) {
-    if (noDestination) return "Choose move or copy and a destination for the kept photos first.";
-    if (unplugged) {
-      return "Choose move or copy, and a destination that is connected, for the kept photos first.";
-    }
-    return "Choose move or copy for the kept photos first.";
-  }
-  if (noDestination) return "Choose a destination for the kept photos first.";
-  if (unplugged) {
-    return "The destination's drive is not connected. Connect it, or choose another destination.";
-  }
-  // Both look set, yet the backend asked for them (a change it has not answered yet).
-  return "Choose move or copy and a destination for the kept photos first.";
+export function keepRouteHint(destination: DestinationSummary | null): string {
+  return destination === null || destination.available
+    ? "Choose a destination for the kept photos first."
+    : "The destination's drive is not connected. Connect it, or choose another destination.";
 }
 
 /** `96 kept · moved`, `1 kept · copied`, `40 kept · 39 moved, 1 copied`. */

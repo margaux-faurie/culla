@@ -108,14 +108,7 @@ describe("demo routes", () => {
     expect(isProtected(group(), true)).toBe(false);
   });
 
-  it("says moved or copied before one is chosen, and no folder before a destination", () => {
-    expect(routeOf(group(), { ...options, keepMode: null }).keptTo).toBe(
-      "moved or copied to D:\\Selects\\Barcelona",
-    );
-    const protectedGroup = group({ readOnly: [".JPG", ".NEF"] });
-    expect(routeOf(protectedGroup, { ...options, keepMode: null }).keptTo).toBe(
-      "copied to D:\\Selects\\Barcelona",
-    );
+  it("names no folder before a destination is chosen", () => {
     expect(routeOf(group(), { ...options, destinationPath: null }).keptTo).toBeNull();
   });
 });

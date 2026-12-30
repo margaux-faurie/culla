@@ -95,8 +95,8 @@ describe("demo backend", () => {
     expect(session.photos).toHaveLength(24);
     expect(session.options.includeSubfolders).toBe(true);
     expect(session.options.rawFollows).toBe(true);
-    // Seeded memory: a destination used before, no move or copy chosen yet.
-    expect(session.options.keepMode).toBeNull();
+    // Seeded memory: a destination used before, a copy until one is chosen.
+    expect(session.options.keepMode).toBe("copy");
     expect(session.destination?.id).toBe("dst-selects");
     expect(session.sameAsLastTime).toBe(true);
     expect(session.rejectedFolder).toBe("E:\\2026\\_rejected");
@@ -117,7 +117,7 @@ describe("demo backend", () => {
     expect(example?.kind).toBe("JPEG + NEF");
     expect(example?.route.folder).toBe("E:\\2026\\Barcelona");
     expect(example?.route.going).toEqual({ name: "MGF_7273", extensions: ".JPG .NEF .xmp" });
-    expect(example?.route.keptTo).toBe("moved or copied to D:\\Photos\\Selects 2026\\Barcelona");
+    expect(example?.route.keptTo).toBe("copied to D:\\Photos\\Selects 2026\\Barcelona");
     expect(example?.route.rejectedTo).toBe("moved to E:\\2026\\_rejected\\Barcelona");
 
     const moved = await backend.updateSession(session.id, { keepMode: "move" });
@@ -138,7 +138,7 @@ describe("demo backend", () => {
     const session = await backend.startSession({ sourceId, includeSubfolders: true });
     expect(session.destination).toBeNull();
     expect(session.sameAsLastTime).toBe(false);
-    expect(session.options.keepMode).toBeNull();
+    expect(session.options.keepMode).toBe("copy");
     expect(session.photos[0]?.route.keptTo).toBeNull();
     const destination = await backend.chooseDestination();
     const chosen = await backend.updateSession(session.id, {

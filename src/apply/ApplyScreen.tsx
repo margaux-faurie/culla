@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AfterReport } from "#edition";
+import { AfterReport, LEAVE_REPORT } from "#edition";
 import { useBackend } from "../backend/context";
 import { isNotReady } from "../backend/errors";
 import type {
@@ -16,6 +16,7 @@ import { BranchTo, RouteBranch, ShortRoute } from "../route/ShortRoute";
 import { LogDialog } from "./LogDialog";
 import {
   type Announced,
+  allDone,
   askFailedText,
   bytesLine,
   canContinue,
@@ -25,7 +26,6 @@ import {
   haltText,
   interruptedText,
   missingText,
-  nothingLeft,
   outcomeNote,
   outcomeTitle,
   POLL_MS,
@@ -365,7 +365,7 @@ export function ApplyScreen(props: ApplyScreenProps) {
           </ShortRoute>
         )}
 
-        {report !== null && nothingLeft(report) && <AfterReport />}
+        {report !== null && allDone(report) && <AfterReport />}
 
         <p className="visually-hidden" role="status">
           {announcement}
@@ -535,11 +535,13 @@ function Report(props: ReportProps) {
 
   return (
     <div className="report">
-      <ul className="report-summary" aria-label="Summary">
-        {summaryParts(report).map((part) => (
-          <li key={part}>{part}</li>
-        ))}
-      </ul>
+      {!allDone(report) && (
+        <ul className="report-summary" aria-label="Summary">
+          {summaryParts(report).map((part) => (
+            <li key={part}>{part}</li>
+          ))}
+        </ul>
+      )}
 
       {sections
         .filter((s) => s.outcome !== "done")
@@ -599,7 +601,6 @@ function Report(props: ReportProps) {
             <h2 id="report-done" className="finding-title">
               {outcomeTitle("done")}
             </h2>
-            <p className="finding">{outcomeNote("done", report)}</p>
             <div>
               <button
                 type="button"
@@ -655,10 +656,12 @@ function Report(props: ReportProps) {
           disabled={props.busy}
           onClick={props.onDone}
         >
-          Done
+          {LEAVE_REPORT}
         </button>
       </div>
-      <p className="small">Each action runs only when you choose it. Done closes this apply.</p>
+      {actions.retry + actions.finish + actions.remaining > 0 && (
+        <p className="small">Each action runs only when you choose it.</p>
+      )}
     </div>
   );
 }

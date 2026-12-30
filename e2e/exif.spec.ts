@@ -95,9 +95,8 @@ test.describe("EXIF overlay (US-40)", () => {
     await expect(details(page)).toHaveCount(0);
   });
 
-  test("the shortcut list and the hints name I", async ({ page }) => {
+  test("the shortcut list names I", async ({ page }) => {
     await startSorting(page);
-    await expect(page.locator(".hints")).toContainText("details");
     await page.keyboard.press("?");
     await expect(
       page.getByRole("dialog").getByText("Photo details: date, camera, lens, exposure"),

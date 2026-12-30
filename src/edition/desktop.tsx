@@ -9,6 +9,8 @@ export const SWIPE_NOTE = "No files have moved yet";
 
 export const NO_RECENTS = "Folders you sort appear here.";
 
+export const LEAVE_REPORT = "Sort another folder";
+
 export const StartPicture = () => null;
 
 export const StartFooter = () => null;

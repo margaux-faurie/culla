@@ -24,13 +24,12 @@ test.describe("swipe screen (US-22 to US-32, US-42)", () => {
     await expect(page.getByRole("status").filter({ hasText: "Rejected, 2 of 24" })).toBeAttached();
   });
 
-  test("shows the photo through an opaque id and where it would go", async ({ page }) => {
+  test("shows the photo through an opaque id, and no path under the buttons", async ({ page }) => {
     await startSorting(page);
     await expect(page.locator(".card-current img")).toHaveAttribute("alt", /.+/);
     await expect(page.locator(".card-current").getByText("Undecided")).toBeVisible();
-    await expect(page.getByText("moved to E:\\2026\\_rejected", { exact: true })).toBeVisible();
-    const keepRoute = page.getByText("moved to D:\\Photos\\Selects 2026", { exact: true });
-    await expect(keepRoute).toBeVisible();
+    // Where it would go is on review, not under the buttons (Margaux, 30 Dec 2026).
+    await expect(page.locator(".actions")).not.toContainText("moved to");
     await expect(page.getByText("Demo with sample photos")).toBeVisible();
   });
 
@@ -67,19 +66,13 @@ test.describe("swipe screen (US-22 to US-32, US-42)", () => {
     expect(blocked).toEqual([]);
   });
 
-  test("before move or copy is chosen, Keep says so; with no destination, where comes later", async ({
-    page,
-  }) => {
+  test("with no destination yet, a kept photo says it is chosen on Review", async ({ page }) => {
     await startSorting(page, { keepMode: null });
-    await expect(
-      page.getByText("moved or copied to D:\\Photos\\Selects 2026", { exact: true }),
-    ).toBeVisible();
     await page.evaluate(
       `localStorage.setItem("culla-demo:destinations", '{"bySource":{},"lastUsed":null,"keepMode":null}')`,
     );
     await page.reload();
     await page.getByRole("button", { name: START_BUTTON }).click();
-    await expect(page.getByText("You choose where on Review", { exact: true })).toBeVisible();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Shift+ArrowLeft");
     await expect(page.getByText("Kept: you choose where on Review.")).toBeVisible();
@@ -88,6 +81,46 @@ test.describe("swipe screen (US-22 to US-32, US-42)", () => {
       "Already kept. You choose where on Review. Press U to undo.",
     );
     expect(await blockingViolations(page)).toEqual([]);
+  });
+
+  test("says how to sort until the first decision", async ({ page }) => {
+    await startSorting(page);
+    const hint = page.locator(".first-hint");
+    await expect(hint).toHaveText(
+      "Drag the photo right to keep, left to reject, or use the arrow keys.",
+    );
+    await page.keyboard.press("ArrowRight");
+    await expect(hint).toHaveCount(0);
+  });
+
+  test("Change folder leaves, and the folder resumes from the start screen", async ({ page }) => {
+    await startSorting(page);
+    await page.keyboard.press("ArrowRight");
+    await page.getByRole("button", { name: "Change folder" }).click();
+    const recent = page.getByRole("button", { name: /^2026/ });
+    await expect(recent).toContainText("In progress · 1 decided");
+    await recent.click();
+    await expect(tally(page, "kept")).toHaveText("1 kept");
+  });
+
+  test("Change folder never loses a decision: it waits for the save, and stays if it fails", async ({
+    page,
+  }) => {
+    await startSorting(page, { scenario: "save-fails-once" });
+    const leave = page.getByRole("button", { name: "Change folder" });
+    await page.keyboard.press("ArrowRight");
+    // The save is still running.
+    await leave.click();
+    await expect(page.getByRole("alert").filter({ hasText: "Could not save" })).toBeVisible();
+    await expect(tally(page, "kept")).toHaveText("1 kept");
+    await expect(leave).toBeDisabled();
+    // The next decision saves both.
+    await page.getByRole("button", { name: "Keep", exact: true }).click();
+    await expect(tally(page, "kept")).toHaveText("2 kept");
+    await leave.click();
+    await expect(page.getByRole("button", { name: /^2026/ })).toContainText(
+      "In progress · 2 decided",
+    );
   });
 
   test("an arrow on a decided photo shakes, explains and changes nothing (US-26)", async ({
@@ -223,7 +256,8 @@ test.describe("swipe screen (US-22 to US-32, US-42)", () => {
     page,
   }) => {
     await startSorting(page);
-    // RAW follows is set on the review screen, in its Options.
+    // RAW follows is set on the review screen, in its Options, once a photo is decided.
+    await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
     await page.getByText("Options", { exact: true }).click();
     await page.getByRole("checkbox", { name: "RAW and edit files follow their JPEG" }).uncheck();
@@ -232,8 +266,10 @@ test.describe("swipe screen (US-22 to US-32, US-42)", () => {
     const note = page.getByText(
       "RAW and edit files do not follow: MGF_7001 .NEF stays in E:\\2026.",
     );
-    await expect(note).toBeVisible();
-    await page.keyboard.press("ArrowRight");
+    // The second photo, not decided yet, has its own files.
+    await expect(
+      page.getByText("RAW and edit files do not follow: MGF_7002 .NEF .xmp stay in E:\\2026."),
+    ).toBeVisible();
     await page.keyboard.press("Shift+ArrowLeft");
     await expect(page.getByText("Kept: will be moved to D:\\Photos\\Selects 2026.")).toBeVisible();
     await expect(note).toBeVisible();

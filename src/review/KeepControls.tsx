@@ -1,7 +1,7 @@
 import type { DestinationSummary, KeepMode } from "../backend/types";
 
 export interface KeepControlsProps {
-  readonly keepMode: KeepMode | null;
+  readonly keepMode: KeepMode;
   readonly destination: DestinationSummary | null;
   readonly sameAsLastTime: boolean;
   readonly onKeepMode: (mode: KeepMode) => void;
@@ -12,7 +12,7 @@ export interface KeepControlsProps {
  * The Kept branch's controls on the review screen, right before Apply (decided by Margaux 28 Nov
  * 2026, ADR 0029). Lean review decided by Margaux; this layout proposed, SPEC §10: "→ Move | Copy
  * to <destination> Change" after the branch's "12 kept". Both start as last chosen; the first
- * time neither is set and Apply waits for them. The destination is a display string from the
+ * time it is a copy, and Apply waits for a destination. The destination is a display string from the
  * backend, printed as it is.
  */
 export function KeepControls(props: KeepControlsProps) {
@@ -78,11 +78,6 @@ export function KeepControls(props: KeepControlsProps) {
               destination.
             </>
           )}
-        </span>
-      )}
-      {keepMode === null && (
-        <span className="branch-note">
-          Choose move or copy. Culla keeps your choice for next time.
         </span>
       )}
     </div>

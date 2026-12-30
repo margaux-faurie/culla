@@ -33,7 +33,8 @@ One decision per file, in [MADR 4](https://adr.github.io/madr/) minimal format. 
 | [0026](0026-gpl-3-0-only-licence-and-reserved-name.md) | GPL-3.0-only licence, reserved name and logo, no outside pull requests (supersedes the licence in 0017) | accepted |
 | [0027](0027-scan-edge-cases-left-out-of-grouping.md) | Never split a shot: ambiguous groups, held-back folders, scan caps, walk placement (refines 0007) | accepted |
 | [0028](0028-capture-time-sources-and-order.md) | Capture time: DateTimeOriginal, then CreateDate, then the file time; camera-local order with filename tie-breaks (refines 0011) | accepted |
-| [0029](0029-start-from-the-folder-choose-keep-route-on-review.md) | Start sorting from the folder; choose move or copy and the destination on review (the demo's start screen refined by 0032) | accepted |
+| [0029](0029-start-from-the-folder-choose-keep-route-on-review.md) | Start sorting from the folder; choose move or copy and the destination on review (the demo's start screen refined by 0032, the first move or copy by 0033) | accepted |
 | [0030](0030-agent-review-audit-trail-and-ci-security-review.md) | Agent reviews leave an audit trail on the PR, checked in CI | accepted |
 | [0031](0031-claude-review-actions-in-ci.md) | Claude review actions run in CI on own-branch PRs only | proposed |
 | [0032](0032-the-demo-explains-itself.md) | The web demo explains itself, through one edition module | accepted |
+| [0033](0033-kept-photos-are-copied-the-first-time.md) | Kept photos are copied until the user chooses to move them | accepted |

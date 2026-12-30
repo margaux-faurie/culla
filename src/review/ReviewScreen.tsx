@@ -94,6 +94,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
   const [revision, setRevision] = useState(0);
   const uptoSeq = state.log.at(-1)?.seq ?? 0;
   const tally = counts(state);
+  const nothingDecided = tally.kept + tally.rejected === 0;
   const { keepMode, rawFollows } = session.options;
   const byId = useMemo(() => new Map(session.photos.map((p) => [p.id, p])), [session.photos]);
 
@@ -192,7 +193,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
   const applyEnabled = ready && canApply(plan) && !confirming && !changing;
   const reason =
     status === "needsRoute"
-      ? keepRouteHint(keepMode, session.destination)
+      ? keepRouteHint(session.destination)
       : ready
         ? disabledReason(plan)
         : null;
@@ -401,15 +402,17 @@ export function ReviewScreen(props: ReviewScreenProps) {
               {tally.undecided > 0 && (
                 <RouteBranch what="undecided" count={tally.undecided} label="left in place">
                   <span className="branch-note">{leftInPlaceNote(0)}</span>
-                  <span>
-                    <button
-                      type="button"
-                      className="button button-quiet button-small"
-                      onClick={props.onSortUndecided}
-                    >
-                      Sort them now
-                    </button>
-                  </span>
+                  {!nothingDecided && (
+                    <span>
+                      <button
+                        type="button"
+                        className="button button-quiet button-small"
+                        onClick={props.onSortUndecided}
+                      >
+                        Sort them now
+                      </button>
+                    </span>
+                  )}
                 </RouteBranch>
               )}
             </ShortRoute>
@@ -420,123 +423,148 @@ export function ReviewScreen(props: ReviewScreenProps) {
             )}
           </div>
 
-          <aside
-            className="review-side"
-            aria-labelledby="findings-title"
-            aria-busy={status === "checking"}
-          >
-            <h2 id="findings-title" ref={findingsRef} className="side-title" tabIndex={-1}>
-              Before you apply
-            </h2>
-            {status === "checking" && (
-              <p className="checking">
-                Checking
-                <Dots />
-              </p>
-            )}
-            {status === "failed" && (
-              <div className="side-line">
-                <p className="finding">Could not check the plan. Nothing has moved.</p>
-                <CheckAgain onClick={() => check(uptoSeq, true)} />
+          {nothingDecided ? (
+            <aside className="review-side" aria-labelledby="findings-title">
+              <h2 id="findings-title" className="side-title">
+                Nothing to apply yet
+              </h2>
+              <p className="side-line">Keep or reject some photos first.</p>
+              <div className="apply-box">
+                <button
+                  type="button"
+                  className="button button-primary button-large"
+                  onClick={onBack}
+                >
+                  Sort photos
+                </button>
               </div>
-            )}
-            {status === "notReady" && (
-              <p className="finding">Not ready yet: the app cannot build a plan in this version.</p>
-            )}
-            {ready && plan.blockers.length > 0 && (
-              <Blockers
-                plan={plan}
-                onCheckAgain={() => check(uptoSeq, true)}
-                onChooseVolume={chooseVolume}
-              />
-            )}
-            {ready && plan.replanned.length > 0 && (
-              <SideLine text={replannedSummary(plan.replanned.length)} onDetails={showFindings} />
-            )}
-            {ready && plan.held.length > 0 && (
-              <SideLine
-                text={heldSummary(plan.held.length, plannedPhotos(plan))}
-                onDetails={showFindings}
-              />
-            )}
-            {ready &&
-              visibleNotes(plan).map((text) => (
-                <SideLine key={text} text={text} onDetails={null} />
-              ))}
-            {summary !== null && (
-              <SideLine text={summary} onDetails={notes > 0 ? showFindings : null} />
-            )}
+            </aside>
+          ) : (
+            <>
+              <aside
+                className="review-side"
+                aria-labelledby="findings-title"
+                aria-busy={status === "checking"}
+              >
+                <h2 id="findings-title" ref={findingsRef} className="side-title" tabIndex={-1}>
+                  Before you apply
+                </h2>
+                {status === "checking" && (
+                  <p className="checking">
+                    Checking
+                    <Dots />
+                  </p>
+                )}
+                {status === "failed" && (
+                  <div className="side-line">
+                    <p className="finding">Could not check the plan. Nothing has moved.</p>
+                    <CheckAgain onClick={() => check(uptoSeq, true)} />
+                  </div>
+                )}
+                {status === "notReady" && (
+                  <p className="finding">
+                    Not ready yet: the app cannot build a plan in this version.
+                  </p>
+                )}
+                {ready && plan.blockers.length > 0 && (
+                  <Blockers
+                    plan={plan}
+                    onCheckAgain={() => check(uptoSeq, true)}
+                    onChooseVolume={chooseVolume}
+                  />
+                )}
+                {ready && plan.replanned.length > 0 && (
+                  <SideLine
+                    text={replannedSummary(plan.replanned.length)}
+                    onDetails={showFindings}
+                  />
+                )}
+                {ready && plan.held.length > 0 && (
+                  <SideLine
+                    text={heldSummary(plan.held.length, plannedPhotos(plan))}
+                    onDetails={showFindings}
+                  />
+                )}
+                {ready &&
+                  visibleNotes(plan).map((text) => (
+                    <SideLine key={text} text={text} onDetails={null} />
+                  ))}
+                {summary !== null && (
+                  <SideLine text={summary} onDetails={notes > 0 ? showFindings : null} />
+                )}
 
-            <div className="apply-box">
-              <button
-                ref={applyRef}
-                type="button"
-                className="button button-primary button-large"
-                disabled={!applyEnabled}
-                aria-describedby={reason === null ? undefined : "apply-reason"}
-                onClick={() => setConfirmOpen(true)}
-              >
-                {ready ? primaryLabel(plan) : "Apply"}
-              </button>
-              {reason !== null && (
-                <p id="apply-reason" className="small apply-reason">
-                  {reason}
-                </p>
-              )}
-              <p className="small apply-note">
-                If anything stops it, Culla finishes the job next time.
-              </p>
-            </div>
-          </aside>
+                <div className="apply-box">
+                  <button
+                    ref={applyRef}
+                    type="button"
+                    className="button button-primary button-large"
+                    disabled={!applyEnabled}
+                    aria-describedby={reason === null ? undefined : "apply-reason"}
+                    onClick={() => setConfirmOpen(true)}
+                  >
+                    {ready ? primaryLabel(plan) : "Apply"}
+                  </button>
+                  {reason !== null && (
+                    <p id="apply-reason" className="small apply-reason">
+                      {reason}
+                    </p>
+                  )}
+                  <p className="small apply-note">
+                    If anything stops it, Culla finishes the job next time.
+                  </p>
+                </div>
+              </aside>
 
-          <div className="folds">
-            {ready && found > 0 && (
-              <FoldOut
-                id="found"
-                label={`What the check found (${found})`}
-                open={folds.has("found")}
-                onToggle={() => toggleFold("found")}
-              >
-                <Findings plan={plan} />
-              </FoldOut>
-            )}
-            {ready && (
-              <FoldOut
-                id="estimate"
-                label="Time and size"
-                open={folds.has("estimate")}
-                onToggle={() => toggleFold("estimate")}
-              >
-                <Estimate plan={plan} />
-              </FoldOut>
-            )}
-            {ready && (
-              <FoldOut
-                id="files"
-                label={`See every file (${plan.operations.length})`}
-                open={folds.has("files")}
-                onToggle={() => toggleFold("files")}
-              >
-                <FileList plan={plan} />
-              </FoldOut>
-            )}
-            <FoldOut
-              id="options"
-              label="Options"
-              open={folds.has("options")}
-              onToggle={() => toggleFold("options")}
-            >
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={pending?.rawFollows ?? rawFollows}
-                  onChange={(e) => change({ rawFollows: e.currentTarget.checked })}
-                />
-                RAW and edit files follow their JPEG
-              </label>
-              <span className="small">Photos in subfolders are always included.</span>
-            </FoldOut>
-          </div>
+              <div className="folds">
+                {ready && found > 0 && (
+                  <FoldOut
+                    id="found"
+                    label={`What the check found (${found})`}
+                    open={folds.has("found")}
+                    onToggle={() => toggleFold("found")}
+                  >
+                    <Findings plan={plan} />
+                  </FoldOut>
+                )}
+                {ready && (
+                  <FoldOut
+                    id="estimate"
+                    label="Time and size"
+                    open={folds.has("estimate")}
+                    onToggle={() => toggleFold("estimate")}
+                  >
+                    <Estimate plan={plan} />
+                  </FoldOut>
+                )}
+                {ready && (
+                  <FoldOut
+                    id="files"
+                    label={`See every file (${plan.operations.length})`}
+                    open={folds.has("files")}
+                    onToggle={() => toggleFold("files")}
+                  >
+                    <FileList plan={plan} />
+                  </FoldOut>
+                )}
+                <FoldOut
+                  id="options"
+                  label="Options"
+                  open={folds.has("options")}
+                  onToggle={() => toggleFold("options")}
+                >
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={pending?.rawFollows ?? rawFollows}
+                      onChange={(e) => change({ rawFollows: e.currentTarget.checked })}
+                    />
+                    RAW and edit files follow their JPEG
+                  </label>
+                  <span className="small">Photos in subfolders are always included.</span>
+                </FoldOut>
+              </div>
+            </>
+          )}
         </div>
 
         <p className="visually-hidden" role="status">

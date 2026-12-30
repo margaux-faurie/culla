@@ -6,7 +6,7 @@
  * file), a full destination, a verify mismatch, a file another app holds, and an apply found
  * interrupted at launch, with its card in or out; for the start screen, a folder with no photos;
  * for zoom (US-39), a full image that cannot be read or is slow to come; and, for a resumed
- * session, a "Start over" the backend refuses.
+ * session, a "Start over" the backend refuses; and a decision whose first save is slow, then fails.
  * interrupted at launch, with its card in or out; for the start screen, a folder with no photos and a list with recent folders; and,
  * for zoom (US-39), a full image that cannot be read or is slow to come; for the EXIF overlay
  * (US-40), an EXIF pass that has not reached a photo yet, or a photo whose EXIF cannot be read.
@@ -42,6 +42,7 @@ export const SCENARIOS = [
   "full-image-unreadable",
   "full-image-slow",
   "start-over-refused",
+  "save-fails-once",
   "exif-pending",
   "exif-unreadable",
 ] as const;
@@ -77,6 +78,8 @@ export interface Scenario {
   readonly fullImageDelayMs?: number;
   /** "Start over" is refused after a moment (US-37): the decisions are kept and the dialog says so. */
   readonly startOverRefused?: boolean;
+  /** The first decision takes a moment to save, then fails; the retry works. */
+  readonly saveFailsOnce?: boolean;
   /** The EXIF pass has not reached a photo the first time the overlay asks about it. */
   readonly exifPending?: boolean;
   /** The overlay cannot get a photo's EXIF (the backend's lookup fails). */
@@ -133,6 +136,7 @@ const TABLE: Readonly<Record<ScenarioName, Scenario>> = {
   "full-image-unreadable": { facts: NORMAL_FACTS, fullImageUnreadable: true },
   "full-image-slow": { facts: NORMAL_FACTS, fullImageDelayMs: 1500 },
   "start-over-refused": { facts: NORMAL_FACTS, startOverRefused: true },
+  "save-fails-once": { facts: NORMAL_FACTS, saveFailsOnce: true },
   "exif-pending": { facts: NORMAL_FACTS, exifPending: true },
   "exif-unreadable": { facts: NORMAL_FACTS, exifUnreadable: true },
 };

@@ -38,6 +38,8 @@ export function SessionView({ session: started, onExit, onRestarted }: SessionVi
   const [saveError, setSaveError] = useState(false);
   // How many events the backend has; the review plans only once it has them all.
   const [savedCount, setSavedCount] = useState(state.log.length);
+  // "Change folder" was chosen: the screen goes once every decision is saved, or stays if one fails.
+  const [leaving, setLeaving] = useState(false);
   const saved = useRef(state.log.length);
   const saving = useRef(false);
   const latest = useRef(state.log);
@@ -61,11 +63,19 @@ export function SessionView({ session: started, onExit, onRestarted }: SessionVi
         setSaveError(false);
       } catch {
         setSaveError(true);
+        setLeaving(false);
       } finally {
         saving.current = false;
       }
     })();
   }, [backend, session.id, log]);
+
+  const allSaved = savedCount >= log.length;
+  const exitRef = useRef(onExit);
+  exitRef.current = onExit;
+  useEffect(() => {
+    if (leaving && allSaved) exitRef.current();
+  }, [leaving, allSaved]);
 
   if (screen === "apply" && planId !== null) {
     return (
@@ -86,7 +96,7 @@ export function SessionView({ session: started, onExit, onRestarted }: SessionVi
       <ReviewScreen
         session={session}
         state={state}
-        saved={savedCount >= state.log.length}
+        saved={allSaved}
         saveError={saveError}
         onSessionChanged={setSession}
         onBack={() => setScreen("swipe")}
@@ -111,6 +121,7 @@ export function SessionView({ session: started, onExit, onRestarted }: SessionVi
       state={state}
       dispatch={dispatch}
       onReview={() => setScreen("review")}
+      onLeave={() => setLeaving(true)}
       saveError={saveError}
       onStartOver={
         session.resumed ? async () => onRestarted(await backend.startOver(session.id)) : undefined

@@ -17,5 +17,7 @@ export declare const NO_RECENTS: string | null;
 export declare function StartPicture(): ReactNode;
 /** Under the start screen, after its main content. */
 export declare function StartFooter(): ReactNode;
-/** After the report of an apply that finished with nothing left to act on. */
+/** The report's button back to the start screen. */
+export declare const LEAVE_REPORT: string;
+/** After the report of an apply that finished with every photo done. */
 export declare function AfterReport(): ReactNode;

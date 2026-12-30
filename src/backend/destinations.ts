@@ -8,7 +8,8 @@ import type { KeepMode } from "./types";
  * - a folder culled before: the destination remembered for it ("same as last time");
  * - a new folder: the last destination used anywhere ("same as last time");
  * - a first run: none, the user chooses on the review screen;
- * - move or copy: the last choice, on any folder; none the first time.
+ * - move or copy: the last choice, on any folder; copy the first time, which leaves the originals
+ *   where they are (decided by Margaux 30 Dec 2026).
  *
  * A remembered destination whose volume is missing is still proposed, marked not available, so the
  * review screen can say so and make the user choose.
@@ -20,10 +21,17 @@ export interface DestinationMemory {
   /** The destination chosen or used last, on any source. */
   readonly lastUsed: string | null;
   /** Move or copy as last chosen, on any source. */
-  readonly keepMode: KeepMode | null;
+  readonly keepMode: KeepMode;
 }
 
-export const EMPTY_MEMORY: DestinationMemory = { bySource: {}, lastUsed: null, keepMode: null };
+/** Move or copy until the user picks one: the originals stay. */
+export const FIRST_KEEP_MODE: KeepMode = "copy";
+
+export const EMPTY_MEMORY: DestinationMemory = {
+  bySource: {},
+  lastUsed: null,
+  keepMode: FIRST_KEEP_MODE,
+};
 
 export function proposedDestinationId(memory: DestinationMemory, sourceId: string): string | null {
   // Own keys only: an id such as `constructor` or `__proto__` must not find an inherited value.
@@ -65,7 +73,7 @@ export function parseMemory(text: string | null): DestinationMemory {
     return {
       bySource: Object.fromEntries(entries),
       lastUsed: typeof lastUsed === "string" ? lastUsed : null,
-      keepMode: keepMode === "move" || keepMode === "copy" ? keepMode : null,
+      keepMode: keepMode === "move" || keepMode === "copy" ? keepMode : FIRST_KEEP_MODE,
     };
   } catch {
     return EMPTY_MEMORY;

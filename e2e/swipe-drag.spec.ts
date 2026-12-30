@@ -94,6 +94,9 @@ test.describe("drag to decide (US-25)", () => {
   });
 
   test("a quick flick commits below the distance", async ({ page }) => {
+    // A smaller photo: Motion measures speed per frame, and CI draws a large one in software, so
+    // slowly that the flick would read as a slow drag.
+    await page.setViewportSize({ width: 1000, height: 640 });
     await startSorting(page);
     const { x, y } = await grip(page);
     await page.mouse.move(x, y);

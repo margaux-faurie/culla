@@ -9,7 +9,7 @@ import { stayVerb } from "../route/staying";
 import { ExifOverlay } from "./ExifOverlay";
 import { HelpDialog } from "./HelpDialog";
 import { type Command, commandFor } from "./keys";
-import { alreadyDecidedToast, decidedNote, keepLine } from "./route-text";
+import { alreadyDecidedToast, decidedNote } from "./route-text";
 import { StartOverDialog } from "./StartOverDialog";
 import { Card, type CardOffset, ExitCard, SwipeCard } from "./SwipeCard";
 import {
@@ -28,6 +28,8 @@ export interface SwipeScreenProps {
   readonly state: SwipeState;
   readonly dispatch: Dispatch<SwipeAction>;
   readonly onReview: () => void;
+  /** Asks to go back to the start screen, where the folder resumes; it waits for the last save. */
+  readonly onLeave: () => void;
   /** Shown when autosave failed; the decision stays in the reducer either way. */
   readonly saveError: boolean;
   /**
@@ -373,6 +375,15 @@ export function SwipeScreen(props: SwipeScreenProps) {
             <span className="muted">{folderPath}</span>
             <span className="visually-hidden">. </span>
             <span className="pill pill-quiet">{SWIPE_NOTE}</span>
+            {/* A decision that could not be saved lives only here: no leaving until it is. */}
+            <button
+              type="button"
+              className="button button-quiet button-small"
+              disabled={props.saveError}
+              onClick={props.onLeave}
+            >
+              Change folder
+            </button>
             {props.onStartOver !== undefined && (
               <button
                 type="button"
@@ -406,7 +417,11 @@ export function SwipeScreen(props: SwipeScreenProps) {
             </button>
             <button
               type="button"
-              className="button button-primary button-small"
+              className={
+                tally.kept + tally.rejected === 0
+                  ? "button button-quiet button-small"
+                  : "button button-primary button-small"
+              }
               aria-keyshortcuts="Enter"
               onClick={onReview}
             >
@@ -425,6 +440,12 @@ export function SwipeScreen(props: SwipeScreenProps) {
           {feedback !== null && (
             <p className="toast" key={nonce}>
               {toastText(feedback, byId)}
+            </p>
+          )}
+          {feedback === null && state.log.length === 0 && (
+            <p className="first-hint">
+              Drag the photo right to keep, left to reject
+              <span className="first-hint-keys">, or use the arrow keys</span>.
             </p>
           )}
         </div>
@@ -497,21 +518,6 @@ export function SwipeScreen(props: SwipeScreenProps) {
         <p className="hints">
           <span>
             <kbd>U</kbd> undo
-          </span>
-          <span>
-            <kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> browse
-          </span>
-          <span>
-            <kbd>N</kbd> next undecided
-          </span>
-          <span>
-            <kbd>F</kbd> filter
-          </span>
-          <span>
-            <kbd>Z</kbd> zoom
-          </span>
-          <span>
-            <kbd>I</kbd> details
           </span>
           <span>
             <kbd>?</kbd> all keys
@@ -599,14 +605,12 @@ interface ActionsProps {
 }
 
 /**
- * Visible Keep and Reject buttons (US-42, WCAG 2.5.7), each with where the photo would go. On a
- * decided photo they stay clickable but only explain (ADR 0006), and the route says where the photo
- * will go instead of what the buttons would do.
+ * Visible Keep and Reject buttons (US-42, WCAG 2.5.7). Where photos go is on the review screen
+ * (decided by Margaux 30 Dec 2026). On a decided photo the buttons stay clickable but only explain
+ * (ADR 0006), and a line says where the photo will go.
  */
 function Actions({ photo, decision, onCommand }: ActionsProps) {
   const decided = decision !== "undecided";
-  const keepTo = keepLine(photo.route);
-  const rejectTo = photo.route.rejectedTo;
   const { staying } = photo.route;
   return (
     <div className={decided ? "actions actions-decided" : "actions"}>
@@ -623,7 +627,6 @@ function Actions({ photo, decision, onCommand }: ActionsProps) {
             Reject
             <kbd>←</kbd>
           </button>
-          {!decided && <span className="action-route">{rejectTo}</span>}
         </div>
         <div className="action">
           <button
@@ -637,7 +640,6 @@ function Actions({ photo, decision, onCommand }: ActionsProps) {
             Keep
             <kbd>→</kbd>
           </button>
-          {!decided && <span className="action-route">{keepTo}</span>}
         </div>
         {decided && (
           <button

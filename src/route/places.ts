@@ -1,17 +1,11 @@
 import type { DestinationSummary, KeepMode } from "../backend/types";
 
-/** The Kept branch's place on the apply screen: no verb until moved or copied is chosen. */
-export function keptPlace(
-  destination: DestinationSummary | null,
-  keepMode: KeepMode | null,
-): string {
+/** The Kept branch's place on the apply screen. */
+export function keptPlace(destination: DestinationSummary | null, keepMode: KeepMode): string {
   const where =
     destination === null || !destination.available
       ? "the destination you choose"
       : destination.folder.path;
-  if (keepMode === null) {
-    return `To ${where}`;
-  }
   return `${keepMode === "copy" ? "Copied" : "Moved"} to ${where}`;
 }
 

@@ -6,12 +6,6 @@
  */
 import type { PhotoRoute } from "../backend/types";
 
-/** Shown in place of a kept route while no destination is chosen. */
-export const KEPT_CHOSEN_ON_REVIEW = "You choose where on Review";
-
-/** The line under the Keep button: `moved to D:\Photos\Selects 2026`. */
-export const keepLine = (route: PhotoRoute): string => route.keptTo ?? KEPT_CHOSEN_ON_REVIEW;
-
 /** The note on a decided photo: `Kept: will be moved to D:\…`. */
 export function decidedNote(route: PhotoRoute, state: "kept" | "rejected"): string {
   if (state === "rejected") return `Rejected: will be ${route.rejectedTo}.`;

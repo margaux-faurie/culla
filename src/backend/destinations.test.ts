@@ -38,21 +38,21 @@ describe("destination memory (SPEC §2, US-21)", () => {
     expect(parseMemory("not json")).toEqual(EMPTY_MEMORY);
     expect(parseMemory("[1]")).toEqual(EMPTY_MEMORY);
     expect(parseMemory('{"bySource":{"s1":4,"s2":"d2"},"lastUsed":7,"keepMode":"delete"}')).toEqual(
-      { bySource: { s2: "d2" }, lastUsed: null, keepMode: null },
+      { bySource: { s2: "d2" }, lastUsed: null, keepMode: "copy" },
     );
-    // A memory stored before move or copy was remembered reads as no last choice.
+    // A memory stored before move or copy was remembered reads as the first run's copy.
     expect(parseMemory('{"bySource":{},"lastUsed":"d1"}')).toEqual({
       bySource: {},
       lastUsed: "d1",
-      keepMode: null,
+      keepMode: "copy",
     });
   });
 
   it("remembers move or copy as the last choice, apart from the destinations", () => {
-    expect(EMPTY_MEMORY.keepMode).toBeNull();
-    const memory = rememberKeepMode(remember(EMPTY_MEMORY, "s1", "d1"), "copy");
-    expect(memory.keepMode).toBe("copy");
-    expect(remember(memory, "s2", "d2").keepMode).toBe("copy");
+    expect(EMPTY_MEMORY.keepMode).toBe("copy");
+    const memory = rememberKeepMode(remember(EMPTY_MEMORY, "s1", "d1"), "move");
+    expect(memory.keepMode).toBe("move");
+    expect(remember(memory, "s2", "d2").keepMode).toBe("move");
     expect(proposedDestinationId(memory, "s1")).toBe("d1");
     expect(parseMemory(JSON.stringify(memory))).toEqual(memory);
   });

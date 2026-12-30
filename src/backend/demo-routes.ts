@@ -98,23 +98,18 @@ export const rejectVerb = (cameraProtected: boolean): Verb =>
 export interface RouteOptions {
   readonly sourcePath: string;
   readonly rawFollows: boolean;
-  readonly keepMode: KeepMode | null;
+  readonly keepMode: KeepMode;
   /** The chosen destination's folder, or null while none is chosen or it is not available. */
   readonly destinationPath: string | null;
 }
 
-/** Where a kept group goes; "moved or copied" until one is chosen. */
+/** Where a kept group goes, or null until a destination is chosen. */
 function keptTo(group: DemoGroup, options: RouteOptions, cameraProtected: boolean): string | null {
   if (options.destinationPath === null) {
     return null;
   }
   const folder = joinPath(options.destinationPath, group.folder);
-  if (cameraProtected) {
-    return `copied to ${folder}`;
-  }
-  return options.keepMode === null
-    ? `moved or copied to ${folder}`
-    : `${keepVerb(options.keepMode, cameraProtected)} to ${folder}`;
+  return `${keepVerb(options.keepMode, cameraProtected)} to ${folder}`;
 }
 
 /** The display strings of one group's route under these options. */

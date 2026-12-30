@@ -52,6 +52,7 @@ import {
 } from "./demo-sessions";
 import {
   type DestinationMemory,
+  FIRST_KEEP_MODE,
   parseMemory,
   proposedDestinationId,
   remember,
@@ -185,12 +186,12 @@ const DESTINATION_CONTENT: Readonly<Record<string, readonly (readonly string[])[
 
 /**
  * Seeded so the demo shows both cases: Alps remembers an unplugged drive, others get the last one.
- * No move or copy is remembered, so the first review asks for it, as on a first run.
+ * No move or copy was chosen yet, so sessions start on the first run's copy.
  */
 const SEED: DestinationMemory = {
   bySource: { "src-alps": "dst-archive" },
   lastUsed: "dst-selects",
-  keepMode: null,
+  keepMode: FIRST_KEEP_MODE,
 };
 
 function defaultStorage(): DemoStorage | null {
@@ -423,15 +424,13 @@ export function createBackend(options: DemoOptions = {}): Backend {
     return new Set(entries.map(folded));
   };
 
-  /** Move or copy and an available destination, or null while either is missing. */
+  /** Move or copy and an available destination, or null while there is none. */
   const keepRouteOf = (
     session: DemoSession,
   ): { keepMode: "move" | "copy"; destination: DestinationSummary } | null => {
     const { keepMode } = session.options;
     const { destination } = session;
-    return keepMode === null || destination === null || !destination.available
-      ? null
-      : { keepMode, destination };
+    return destination === null || !destination.available ? null : { keepMode, destination };
   };
 
   /** The session as the UI sees it, every route computed under its current options. */
@@ -495,12 +494,10 @@ export function createBackend(options: DemoOptions = {}): Backend {
    * one as it was, never half of each.
    */
   const rememberRoute = (session: DemoSession) => {
-    let next = memory;
-    if (session.options.keepMode !== null) next = rememberKeepMode(next, session.options.keepMode);
+    let next = rememberKeepMode(memory, session.options.keepMode);
     if (session.destination?.available === true) {
       next = remember(next, session.source.summary.id, session.destination.id);
     }
-    if (next === memory) return;
     writeStored(storage, MEMORY_KEY, JSON.stringify(next));
     memory = next;
   };
@@ -613,6 +610,9 @@ export function createBackend(options: DemoOptions = {}): Backend {
     applies.set(confirmed.planId, apply);
     return apply;
   };
+
+  /** The `save-fails-once` scenario has failed its save. */
+  let saveFailed = false;
 
   /** The apply found interrupted at launch, made once for the `interrupted` scenarios. */
   let interrupted: { info: SessionInfo; planId: string } | null = null;
@@ -780,6 +780,11 @@ export function createBackend(options: DemoOptions = {}): Backend {
       const session = sessionOf(sessionId);
       if (session.archived) {
         throw new Error("session archived");
+      }
+      if (scenario.saveFailsOnce === true && !saveFailed) {
+        saveFailed = true;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        throw new Error("save failed");
       }
       session.events.push(event);
       session.open = true;
