@@ -611,6 +611,9 @@ export function createBackend(options: DemoOptions = {}): Backend {
     return apply;
   };
 
+  /** The `save-fails-once` scenario has failed its save. */
+  let saveFailed = false;
+
   /** The apply found interrupted at launch, made once for the `interrupted` scenarios. */
   let interrupted: { info: SessionInfo; planId: string } | null = null;
   const makeInterrupted = (cardOut: boolean): { info: SessionInfo; planId: string } => {
@@ -777,6 +780,11 @@ export function createBackend(options: DemoOptions = {}): Backend {
       const session = sessionOf(sessionId);
       if (session.archived) {
         throw new Error("session archived");
+      }
+      if (scenario.saveFailsOnce === true && !saveFailed) {
+        saveFailed = true;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        throw new Error("save failed");
       }
       session.events.push(event);
       session.open = true;

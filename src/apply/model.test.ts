@@ -258,6 +258,7 @@ describe("apply report (US-36, file-engine §9.6)", () => {
     expect(allDone(all)).toBe(false);
     expect(allDone(report([done]))).toBe(true);
     expect(allDone(report([done, kept]))).toBe(false);
+    expect(allDone({ ...report([done]), partialsKept: ["D:\\A.JPG.culla-partial"] })).toBe(false);
   });
 
   it("titles and leads the report by how it ended", () => {

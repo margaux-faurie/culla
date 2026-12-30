@@ -28,7 +28,7 @@ export interface SwipeScreenProps {
   readonly state: SwipeState;
   readonly dispatch: Dispatch<SwipeAction>;
   readonly onReview: () => void;
-  /** Back to the start screen; every decision is saved, so the folder can be resumed there. */
+  /** Asks to go back to the start screen, where the folder resumes; it waits for the last save. */
   readonly onLeave: () => void;
   /** Shown when autosave failed; the decision stays in the reducer either way. */
   readonly saveError: boolean;
@@ -375,7 +375,7 @@ export function SwipeScreen(props: SwipeScreenProps) {
             <span className="muted">{folderPath}</span>
             <span className="visually-hidden">. </span>
             <span className="pill pill-quiet">{SWIPE_NOTE}</span>
-            {/* Leaving waits while a decision is not saved, or it would be lost. */}
+            {/* A decision that could not be saved lives only here: no leaving until it is. */}
             <button
               type="button"
               className="button button-quiet button-small"

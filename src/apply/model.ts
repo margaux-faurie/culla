@@ -446,10 +446,11 @@ const PROBLEMS: ReadonlySet<Outcome> = new Set([
   "split",
 ]);
 
-/** Every photo of the plan is done and none was held back: the report says so and little else. */
+/** Every photo of the plan is done, none was held back and no partial copy was kept: the report says so and little else. */
 export const allDone = (report: ApplyReport): boolean =>
   report.end !== "cancelled" &&
   report.held.length === 0 &&
+  report.partialsKept.length === 0 &&
   report.groups.every((g) => outcomeOf(g) === "done");
 
 export function reportTitle(report: ApplyReport): string {

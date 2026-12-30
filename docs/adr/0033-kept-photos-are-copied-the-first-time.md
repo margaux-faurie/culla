@@ -7,7 +7,7 @@ date: 2026-12-30
 
 ## Context and problem statement
 
-ADR 0029 starts move or copy as last chosen and, the first time, leaves both unset: Apply stays disabled until one is picked. In the UX audit of 30 Dec 2026 this was the step where a first user got stuck, in front of a disabled Apply and two dashed options that looked disabled too. Asked about preselecting Copy, Margaux answered "GO, sois indépendant là dessus" in chat.
+ADR 0029 starts move or copy as last chosen and, the first time, leaves both unset: Apply stays disabled until one is picked. In the UX audit of 30 Dec 2026 this was the step where a first user got stuck, in front of a disabled Apply and two dashed options that looked disabled too. Margaux was shown that audit in chat, which proposed, among other things, to preselect Copy the first time ("the safest choice"), and answered "GO, sois indépendant là dessus". This refines ADR 0029.
 
 ## Considered options
 

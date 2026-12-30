@@ -103,6 +103,26 @@ test.describe("swipe screen (US-22 to US-32, US-42)", () => {
     await expect(tally(page, "kept")).toHaveText("1 kept");
   });
 
+  test("Change folder never loses a decision: it waits for the save, and stays if it fails", async ({
+    page,
+  }) => {
+    await startSorting(page, { scenario: "save-fails-once" });
+    const leave = page.getByRole("button", { name: "Change folder" });
+    await page.keyboard.press("ArrowRight");
+    // The save is still running.
+    await leave.click();
+    await expect(page.getByRole("alert").filter({ hasText: "Could not save" })).toBeVisible();
+    await expect(tally(page, "kept")).toHaveText("1 kept");
+    await expect(leave).toBeDisabled();
+    // The next decision saves both.
+    await page.getByRole("button", { name: "Keep", exact: true }).click();
+    await expect(tally(page, "kept")).toHaveText("2 kept");
+    await leave.click();
+    await expect(page.getByRole("button", { name: /^2026/ })).toContainText(
+      "In progress · 2 decided",
+    );
+  });
+
   test("an arrow on a decided photo shakes, explains and changes nothing (US-26)", async ({
     page,
   }) => {

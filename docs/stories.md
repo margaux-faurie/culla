@@ -196,7 +196,7 @@ As a photographer, I want to pick a folder and start sorting at once, so that I 
 - Given a first run, then kept photos are copied unless I choose Move (ADR 0033), and I choose a destination on review before they can be applied.
 - Given only rejected photos, then Apply works with no destination chosen.
 - Given the remembered destination is missing (drive unplugged), then review shows it as not available and I must choose another destination before kept photos can be applied.
-- Given the review screen, then "RAW follows JPEG" is in a folded "Options", on by default, and I can change it until Apply.
+- Given the review screen, then "RAW follows JPEG" is in a folded "Options", on by default, and I can change it until Apply; "Options" shows once a photo is decided **(proposed)**.
 - Given no destination yet, then a kept photo on the swipe screen says "Kept: you choose where on Review." **(proposed)**
 - **(proposed)** Given kept photos that would get operations, when a connected destination is missing, then Apply stays disabled with a hint saying which, and no plan is shown; kept photos held back (applied, missing) do not count.
 - **(proposed)** Given I choose move or copy or a destination on review, then they are remembered at once and again when I confirm; the remembered destination is labelled "same as last time".
@@ -350,7 +350,8 @@ Plan and preflight
 - Given a group held back by preflight (P8 name or path too long, P9 link or placeholder, P10 changed since scan, P14 over 4 GiB to FAT32), then it is listed with its reason, it gets no operation, and apply is allowed for the rest (FE §8, `Report::runnable`); the counts and the confirm dialog exclude it.
 - Given a target taken since the plan was built (P11), then the plan is rebuilt and the review shows the new name before I confirm (FE §8).
 - Given only rejected photos and no destination chosen, then the plan holds the rejects and apply is allowed **(proposed, SPEC §10 `plan()` (c))**.
-- Given no kept or rejected photo that would get an operation, then Apply is disabled and the review says why **(proposed: "Nothing to apply yet. Keep or reject some photos first.")**.
+- Given no decided photo, then the review says "Nothing to apply yet" and offers "Sort photos" instead of Apply **(proposed)**.
+- Given decided photos none of which would get an operation (all held back), then Apply is disabled and the review says why **(proposed)**.
 - Given a group already applied by an earlier plan, then it gets no operation (INV-04) and is listed as applied **(proposed)**.
 
 Estimate
