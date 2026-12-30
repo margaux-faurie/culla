@@ -193,12 +193,12 @@ As a photographer, I want to pick a folder and start sorting at once, so that I 
 - Given the web demo, then its start screen says what Culla is and that no file is touched, with one button, "Try it with 24 sample photos", and no recent folders on a first visit; after an apply with nothing left to do it offers to start again (ADR 0032; details to confirm, SPEC §10).
 - Given the start screen, when I choose a folder in the dialog or click a recent folder, then the swipe screen opens on the first photo, with subfolders included.
 - Given a new session, then "RAW follows JPEG" is on, move or copy is my last choice, and the destination is the one used for this folder, otherwise the last one used anywhere; nothing is asked.
-- Given a first run, then no destination and no move or copy are set, and I choose both on review before kept photos can be applied.
-- Given only rejected photos, then Apply works with neither move or copy nor a destination chosen.
+- Given a first run, then kept photos are copied unless I choose Move (ADR 0033), and I choose a destination on review before they can be applied.
+- Given only rejected photos, then Apply works with no destination chosen.
 - Given the remembered destination is missing (drive unplugged), then review shows it as not available and I must choose another destination before kept photos can be applied.
 - Given the review screen, then "RAW follows JPEG" is in a folded "Options", on by default, and I can change it until Apply.
-- Given no destination yet, then the swipe screen still says where kept photos go, honestly. **(proposed)** Under Keep it reads "You choose where on Review".
-- **(proposed)** Given kept photos that would get operations, when move or copy or a connected destination is missing, then Apply stays disabled with a hint saying which, and no plan is shown; kept photos held back (applied, missing) do not count.
+- Given no destination yet, then a kept photo on the swipe screen says "Kept: you choose where on Review." **(proposed)**
+- **(proposed)** Given kept photos that would get operations, when a connected destination is missing, then Apply stays disabled with a hint saying which, and no plan is shown; kept photos held back (applied, missing) do not count.
 - **(proposed)** Given I choose move or copy or a destination on review, then they are remembered at once and again when I confirm; the remembered destination is labelled "same as last time".
 - **(proposed)** Given a recent folder whose drive is not connected, or a folder with no photos, when I choose it, then the start screen stays and says why.
 
@@ -270,7 +270,9 @@ Links: NFR-A11Y. Test: Vitest, Playwright.
 As a photographer, I want counts and the current photo's state always visible, so that I know where I am.
 - Given the swipe screen, then it shows n / total, kept, rejected and undecided counts, and the current decision badge.
 - Given a decision, then the badge uses a label and a shape (filled for keep, outline for reject) as well as colour.
-- Given the swipe screen, then under the Keep and Reject buttons it shows where the current photo would go (example path, following "RAW follows JPEG"), or "You choose where on Review" under Keep while no destination is chosen (ADR 0029); on an already decided photo it shows where it will go without implying the arrows act ([ADR 0006](adr/0006-arrow-keys-do-not-change-an-existing-decision.md)).
+- Given an already decided photo, then it shows where the photo will go without implying the arrows act ([ADR 0006](adr/0006-arrow-keys-do-not-change-an-existing-decision.md)); an undecided one shows no path (30 Dec 2026)
+- Given no decision yet, then a line above the photo says how to keep and reject; it goes with the first decision **(proposed)**
+- Given the swipe screen, when I choose "Change folder", then I am back on the start screen and the folder is listed as in progress **(proposed)**
 
 Links: NFR-A11Y. Test: Playwright + axe.
 

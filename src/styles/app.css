@@ -385,14 +385,14 @@ kbd {
   border: 0;
 }
 
-/* Dashed until chosen, then filled: the first time neither is chosen (SPEC §2, "Keep"). */
+/* The one chosen is filled (SPEC §2, "Keep"). */
 .choice-option {
   position: relative;
   display: inline-flex;
   align-items: center;
   min-height: 36px;
   padding: 0 18px;
-  border: 2px dashed var(--ink);
+  border: 2px solid var(--ink);
   border-radius: var(--radius-pill);
   font-size: 15px;
   font-weight: 600;
@@ -408,7 +408,6 @@ kbd {
 }
 
 .choice-option:has(input:checked) {
-  border-style: solid;
   background: var(--ink);
   color: var(--paper);
 }
@@ -528,8 +527,8 @@ kbd {
 
 .card img {
   display: block;
-  max-width: min(100%, 1080px);
-  max-height: min(60vh, 640px);
+  max-width: min(100%, 1400px);
+  max-height: max(200px, calc(100vh - 290px));
   object-fit: contain;
   user-select: none;
 }
@@ -543,6 +542,8 @@ kbd {
 .card-current {
   z-index: 1;
   cursor: grab;
+  /* Its own layer, drawn once: a large photo must not be redrawn on every frame of a drag. */
+  will-change: transform;
 }
 
 .card-current:active {
@@ -756,7 +757,6 @@ kbd {
   max-width: 420px;
 }
 
-.action-route,
 .action-note {
   margin: 0;
   color: var(--ink-muted);
@@ -828,11 +828,30 @@ kbd {
   margin: 0;
 }
 
+/* How to sort, until the first decision (US-31). It keeps the toast's place above the photo. */
+.first-hint {
+  margin: 0;
+  align-self: center;
+  color: var(--ink-muted);
+  font-size: 15px;
+  text-align: center;
+}
+
 /* Phones and other touch screens: no key hints (there are no keys), and the photo with both buttons
    fits the screen without scrolling. */
 @media (pointer: coarse) {
   .swipe .hints,
+  .swipe .first-hint-keys,
   .swipe .actions kbd {
+    display: none;
+  }
+}
+
+/* On a phone the header keeps to three lines: the start screen already said it is a demo, and the
+   filter has little use there. A narrow desktop window keeps both. */
+@media (pointer: coarse) and (max-width: 640px) {
+  .swipe-where .pill,
+  .swipe-tally .button-quiet[aria-keyshortcuts="F"] {
     display: none;
   }
 }
@@ -865,7 +884,7 @@ kbd {
   }
 
   .card img {
-    max-height: calc(100dvh - 330px);
+    max-height: max(160px, calc(100dvh - 270px));
   }
 
   .actions {

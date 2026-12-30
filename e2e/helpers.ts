@@ -26,7 +26,7 @@ const MEMORY_KEY = "culla-demo:destinations";
 
 /**
  * Makes the demo remember move or copy as if it was chosen before (the destination memory stays
- * the demo's seed). Null leaves the seed: no move or copy yet, as the first time. Written only when
+ * the demo's seed). Null leaves the seed: a copy, as the first time. Written only when
  * the page has no memory yet, so a reload keeps what the test changed.
  */
 export async function rememberKeepMode(page: Page, keepMode: "move" | "copy") {
@@ -47,7 +47,7 @@ export const START_BUTTON = "Try it with 24 sample photos";
 export interface StartOptions {
   /** A demo scenario (`?scenario=`, demo only). */
   readonly scenario?: string | null;
-  /** Move or copy as last chosen; null for the first time (nothing chosen). Default "move". */
+  /** Move or copy as last chosen; null for the first time (a copy). Default "move". */
   readonly keepMode?: "move" | "copy" | null;
 }
 

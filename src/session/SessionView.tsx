@@ -111,6 +111,7 @@ export function SessionView({ session: started, onExit, onRestarted }: SessionVi
       state={state}
       dispatch={dispatch}
       onReview={() => setScreen("review")}
+      onLeave={onExit}
       saveError={saveError}
       onStartOver={
         session.resumed ? async () => onRestarted(await backend.startOver(session.id)) : undefined

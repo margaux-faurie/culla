@@ -328,7 +328,7 @@ test("film the 30 s demo video (docs/videos.md (a))", async ({ page }) => {
     await s.filmUntil(visible("main.apply"), 3);
     // The simulated apply plays three times faster, so it finishes within the beats.
     await s.filmUntil(
-      () => page.getByRole("heading", { level: 1, name: "Apply finished" }).isVisible(),
+      () => page.getByRole("heading", { level: 1, name: /photos? sorted$/ }).isVisible(),
       8,
       3,
     );

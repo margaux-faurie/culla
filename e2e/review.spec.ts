@@ -246,13 +246,14 @@ test.describe("review screen (US-34)", () => {
     await expect(reviewStatus(page)).toHaveText("Checked again. Nothing stops the apply.");
   });
 
-  test("says why Apply is disabled with nothing decided", async ({ page }) => {
+  test("with nothing decided there is no Apply, only the way back to sorting", async ({ page }) => {
     await startWith(page, null);
     await page.keyboard.press("Enter");
-    await expect(
-      page.getByText("Nothing to apply yet. Keep or reject some photos first."),
-    ).toBeVisible();
-    await expect(applyButton(page)).toBeDisabled();
+    await expect(page.getByRole("heading", { name: "Nothing to apply yet" })).toBeVisible();
+    await expect(applyButton(page)).toHaveCount(0);
+    expect(await blockingViolations(page)).toEqual([]);
+    await page.getByRole("button", { name: "Sort photos" }).click();
+    await expect(page.getByRole("main", { name: "Sort photos" })).toBeFocused();
   });
 
   test("reflows at 320 px without horizontal scrolling", async ({ page }) => {
@@ -380,7 +381,9 @@ test.describe("confirm dialog (US-35)", () => {
     await page.keyboard.press("Enter");
     // The apply screen takes over with its heading focused, and the simulated apply runs.
     await expect(page.locator("#apply-title")).toBeFocused();
-    await expect(page.getByRole("heading", { level: 1, name: "Apply finished" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: /^\d+ photos? sorted$/ }),
+    ).toBeVisible();
   });
 
   test("a name taken since the review rebuilds the plan to confirm again (P11)", async ({
@@ -419,29 +422,20 @@ test.describe("confirm dialog (US-35)", () => {
 });
 
 test.describe("move or copy and the destination on review (decided by Margaux 28 Nov 2026)", () => {
-  test("the first time nothing is chosen: Apply waits for move or copy", async ({ page }) => {
+  test("the first time it is a copy, and Move is one click away", async ({ page }) => {
     await startSorting(page, { keepMode: null });
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("Enter");
     await expect(heading(page)).toBeFocused();
-    const move = page.getByRole("radio", { name: "Move", exact: true });
-    const copy = page.getByRole("radio", { name: "Copy", exact: true });
-    await expect(move).not.toBeChecked();
-    await expect(copy).not.toBeChecked();
+    await expect(page.getByRole("radio", { name: "Copy", exact: true })).toBeChecked();
     // The destination used last is proposed, labelled as such.
     const route = page.getByRole("list", { name: "Where your photos will go" });
     await expect(route.getByText("D:\\Photos\\Selects 2026", { exact: true })).toBeVisible();
     await expect(route.getByText("same as last time")).toBeVisible();
-    await expect(applyButton(page)).toBeDisabled();
-    await expect(page.getByText("Choose move or copy for the kept photos first.")).toBeVisible();
-    // No plan yet, but the decided photos are listed.
-    await expect(page.getByRole("list", { name: "Rejected photos, 1" })).toBeVisible();
-    expect(await blockingViolations(page)).toEqual([]);
-    await chooseKeepMode(page, "Copy");
-    await expect(copy).toBeChecked();
     await expect(applyButton(page)).toHaveText("Apply to 2 photos");
     await expect(applyButton(page)).toBeEnabled();
+    expect(await blockingViolations(page)).toEqual([]);
     await chooseKeepMode(page, "Move");
     await expect(applyButton(page)).toHaveText("Move 2 photos");
   });
@@ -453,16 +447,12 @@ test.describe("move or copy and the destination on review (decided by Margaux 28
     await startSorting(page, { keepMode: null });
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
-    await expect(
-      page.getByText("Choose move or copy and a destination for the kept photos first."),
-    ).toBeVisible();
     await expect(applyButton(page)).toBeDisabled();
-    await page.getByRole("radio", { name: "Move", exact: true }).check();
     await expect(page.getByText("Choose a destination for the kept photos first.")).toBeVisible();
     await page.getByRole("button", { name: "Choose a destination" }).click();
     await expect(page.getByText("D:\\Photos\\Selects 2026", { exact: true })).toBeVisible();
     await expect(page.getByText("same as last time")).toBeHidden();
-    await expect(applyButton(page)).toHaveText("Move 1 photo");
+    await expect(applyButton(page)).toHaveText("Apply to 1 photo");
     await expect(applyButton(page)).toBeEnabled();
   });
 
@@ -480,7 +470,6 @@ test.describe("move or copy and the destination on review (decided by Margaux 28
     await page.goto("/?scenario=recent-folders");
     await page.getByRole("button", { name: /^Alps/ }).click();
     await expect(page.getByRole("main", { name: "Sort photos" })).toBeFocused();
-    await expect(page.getByText("You choose where on Review")).toBeVisible();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
     await expect(page.getByText("not available")).toBeVisible();
@@ -502,17 +491,14 @@ test.describe("move or copy and the destination on review (decided by Margaux 28
     await startSorting(page, { keepMode: null });
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
-    await chooseKeepMode(page, "Copy");
+    await chooseKeepMode(page, "Move");
     await page.reload();
     await page.getByRole("button", { name: START_BUTTON }).click();
     await expect(page.getByRole("main", { name: "Sort photos" })).toBeFocused();
-    await expect(
-      page.getByText("copied to D:\\Photos\\Selects 2026", { exact: true }),
-    ).toBeVisible();
     // The Kept branch, with its choices, shows once a photo is kept.
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("radio", { name: "Copy", exact: true })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Move", exact: true })).toBeChecked();
     await expect(page.getByText("same as last time")).toBeVisible();
   });
 
@@ -521,15 +507,16 @@ test.describe("move or copy and the destination on review (decided by Margaux 28
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
     await expect(heading(page)).toBeFocused();
-    await tabUntil(page, 'input[name="keep-mode"][value="move"]');
-    await page.keyboard.press("Space");
+    // Tab reaches the chosen one, Copy the first time; the arrow moves the choice.
+    await tabUntil(page, 'input[name="keep-mode"][value="copy"]');
+    await page.keyboard.press("ArrowLeft");
     await expect(page.getByRole("radio", { name: "Move", exact: true })).toBeChecked();
     await expect(applyButton(page)).toHaveText("Move 1 photo");
     await tabUntil(page, ".apply-box .button-primary");
     await expect(applyButton(page)).toBeFocused();
   });
 
-  test("the first time: choose move or copy and a destination, confirm, and the apply runs", async ({
+  test("the first time: choose a destination and move, confirm, and the apply runs", async ({
     page,
   }) => {
     await page.addInitScript(
@@ -541,15 +528,16 @@ test.describe("move or copy and the destination on review (decided by Margaux 28
     await page.keyboard.press("Enter");
     await expect(applyButton(page)).toBeDisabled();
     await page.getByRole("button", { name: "Choose a destination" }).click();
-    await expect(page.getByText("Choose move or copy for the kept photos first.")).toBeVisible();
     await chooseKeepMode(page, "Move");
     await expect(applyButton(page)).toHaveText("Move 2 photos");
     await applyButton(page).click();
     await page.getByRole("dialog").getByRole("button", { name: "Move 2 photos" }).click();
     await expect(page.locator("#apply-title")).toBeFocused();
-    await expect(page.getByRole("heading", { level: 1, name: "Apply finished" })).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(page.getByRole("heading", { level: 1, name: /^\d+ photos? sorted$/ })).toBeVisible(
+      {
+        timeout: 15_000,
+      },
+    );
   });
 
   test("Change to the same destination plans again, and the new plan applies", async ({ page }) => {

@@ -19,7 +19,8 @@ export interface Backend {
   /**
    * Starts sorting a folder at once (SPEC §4.2, decided by Margaux 28 Nov 2026). The backend fills
    * in the rest without asking: "RAW follows JPEG" on, move or copy as last chosen, the destination
-   * remembered for this folder or else the last one used. Either may be null the first time.
+   * remembered for this folder or else the last one used. The first time it is a copy, with no
+   * destination.
    * A folder with a session in progress resumes it (US-37, proposed in SPEC §10 "Resume"): its
    * stored events come back in `SessionInfo.events`, with "RAW follows JPEG" as it had it.
    */
@@ -157,8 +158,8 @@ export interface PhotoRoute {
   /** The files that stay in `folder` (the NEF and its sidecars when RAW does not follow). */
   readonly staying: FilesLabel | null;
   /**
-   * `moved to D:\Selects\Barcelona` or `copied to …`; `moved or copied to …` while move or copy is
-   * not chosen; null while no available destination is chosen.
+   * `moved to D:\Selects\Barcelona` or `copied to …`; null while no available destination is
+   * chosen.
    */
   readonly keptTo: string | null;
   /** `moved to E:\2026\_rejected\Barcelona`, or `copied to …` for a camera-protected photo. */
@@ -265,8 +266,8 @@ export interface SessionOptions {
   /** Fixed for the session: it decides which photos are sorted (SPEC §10, proposed). */
   readonly includeSubfolders: boolean;
   readonly rawFollows: boolean;
-  /** Null until chosen: the first time there is no last choice. */
-  readonly keepMode: KeepMode | null;
+  /** As last chosen; copy the first time (decided by Margaux 30 Dec 2026). */
+  readonly keepMode: KeepMode;
   /** Null until chosen: a first run has no destination to propose. */
   readonly destinationId: string | null;
 }

@@ -63,7 +63,7 @@ test.describe("resume a session (US-37, proposed in SPEC §10)", () => {
     await expect(recent2026(page)).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(swipe(page)).toBeFocused();
-    await tabUntil(page, ".swipe-where button");
+    await tabUntil(page, '.swipe-where button:text-is("Start over")');
     const startOver = page.getByRole("button", { name: "Start over" });
     await expect(startOver).toBeFocused();
     await page.keyboard.press("Enter");

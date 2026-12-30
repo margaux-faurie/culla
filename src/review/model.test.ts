@@ -206,21 +206,13 @@ describe("keep route on review (decided by Margaux 28 Nov 2026)", () => {
   };
   const unplugged: DestinationSummary = { ...selects, available: false };
 
-  it("asks for move or copy and a destination before kept photos can be applied", () => {
-    expect(keepRouteHint(null, null)).toBe(
-      "Choose move or copy and a destination for the kept photos first.",
-    );
-    expect(keepRouteHint(null, selects)).toBe("Choose move or copy for the kept photos first.");
-    expect(keepRouteHint("move", null)).toBe("Choose a destination for the kept photos first.");
-    expect(keepRouteHint("copy", unplugged)).toBe(
+  it("says why Apply waits for the kept photos' destination", () => {
+    expect(keepRouteHint(null)).toBe("Choose a destination for the kept photos first.");
+    expect(keepRouteHint(unplugged)).toBe(
       "The destination's drive is not connected. Connect it, or choose another destination.",
     );
-    expect(keepRouteHint(null, unplugged)).toBe(
-      "Choose move or copy, and a destination that is connected, for the kept photos first.",
-    );
-    expect(keepRouteHint("move", selects)).toBe(
-      "Choose move or copy and a destination for the kept photos first.",
-    );
+    // It looks set, yet the backend asked for it (a change it has not answered yet).
+    expect(keepRouteHint(selects)).toBe("Choose a destination for the kept photos first.");
   });
 });
 

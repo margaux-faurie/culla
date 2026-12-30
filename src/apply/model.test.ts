@@ -7,6 +7,7 @@ import type {
   ReportGroup,
 } from "../backend/types";
 import {
+  allDone,
   askFailedText,
   bytesLine,
   canContinue,
@@ -15,7 +16,6 @@ import {
   groupReason,
   haltText,
   interruptedText,
-  nothingLeft,
   outcomeOf,
   pausedText,
   percent,
@@ -255,9 +255,9 @@ describe("apply report (US-36, file-engine §9.6)", () => {
       "1 photo held back",
     ]);
     expect(reportActions(all)).toEqual({ retry: 2, finish: 1, remaining: 1 });
-    expect(nothingLeft(all)).toBe(false);
-    expect(nothingLeft(report([done]))).toBe(true);
-    expect(nothingLeft(report([done, kept]))).toBe(false);
+    expect(allDone(all)).toBe(false);
+    expect(allDone(report([done]))).toBe(true);
+    expect(allDone(report([done, kept]))).toBe(false);
   });
 
   it("titles and leads the report by how it ended", () => {
@@ -265,9 +265,10 @@ describe("apply report (US-36, file-engine §9.6)", () => {
     expect(reportLead(all)).toBe(
       "Stopped after the current file. 2 of 8 photos done. Nothing was deleted.",
     );
-    expect(reportTitle(report([done]))).toBe("Apply finished");
+    expect(reportTitle(report([done]))).toBe("1 photo sorted");
+    expect(reportTitle(report([done, done]))).toBe("2 photos sorted");
     expect(reportTitle(report([done, kept]))).toBe("Apply finished, with photos to check");
-    expect(reportLead(report([done]))).toBe("1 of 1 photo done. Nothing was deleted.");
+    expect(reportLead(report([done]))).toBe("Nothing was deleted.");
   });
 
   it("words each file, with the reason a group failed", () => {

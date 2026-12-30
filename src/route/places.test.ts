@@ -12,7 +12,6 @@ describe("short route places", () => {
   it("words the Kept branch's place with the verb chosen", () => {
     expect(keptPlace(selects, "move")).toBe("Moved to D:\\Photos\\Selects 2026");
     expect(keptPlace(selects, "copy")).toBe("Copied to D:\\Photos\\Selects 2026");
-    expect(keptPlace(selects, null)).toBe("To D:\\Photos\\Selects 2026");
     expect(keptPlace(null, "move")).toBe("Moved to the destination you choose");
     expect(keptPlace({ ...selects, available: false }, "copy")).toBe(
       "Copied to the destination you choose",

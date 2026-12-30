@@ -26,6 +26,8 @@ async function applyWith(page: Page, scenario: string | null, keep: number, reje
   await expect(page.locator("main.apply")).toBeVisible();
 }
 
+/** The report's title when every photo is done. */
+const SORTED = /^\d+ photos? sorted$/;
 const title = (page: Page) => page.locator("#apply-title");
 const pauseButton = (page: Page) =>
   page.locator(".apply-controls").getByRole("button", { name: /^(Pause|Pausing|Continue)$/ });
@@ -56,11 +58,11 @@ test.describe("apply screen (US-36)", () => {
     await expect(branch(page, "21 left in place")).toBeVisible();
     expect(await blockingViolations(page)).toEqual([]);
 
-    await expect(page.getByRole("heading", { level: 1, name: "Apply finished" })).toBeFocused({
+    await expect(page.getByRole("heading", { level: 1, name: SORTED })).toBeFocused({
       timeout: 30_000,
     });
-    await expect(page.locator(".lead")).toHaveText("3 of 3 photos done. Nothing was deleted.");
-    await expect(report(page).getByRole("list", { name: "Summary" })).toHaveText("3 photos done");
+    await expect(page.locator(".lead")).toHaveText("Nothing was deleted.");
+    await expect(report(page).getByRole("list", { name: "Summary" })).toHaveCount(0);
     await page.getByRole("button", { name: "See them (3)" }).click();
     await expect(
       page.getByText("MGF_7001.NEF: moved to D:\\Photos\\Selects 2026\\MGF_7001.NEF, checked"),
@@ -80,7 +82,7 @@ test.describe("apply screen (US-36)", () => {
     await expect(dialog).toBeHidden();
     await expect(openLog).toBeFocused();
 
-    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "Back to the start" }).click();
     await expect(page.getByRole("button", { name: START_BUTTON })).toBeVisible();
   });
 
@@ -105,7 +107,7 @@ test.describe("apply screen (US-36)", () => {
     expect(await blockingViolations(page)).toEqual([]);
     await pauseButton(page).click();
     await expect(title(page)).toHaveText("Moving your photos");
-    await expect(page.getByRole("heading", { level: 1, name: "Apply finished" })).toBeVisible({
+    await expect(page.getByRole("heading", { level: 1, name: SORTED })).toBeVisible({
       timeout: 30_000,
     });
   });
@@ -200,7 +202,7 @@ test.describe("apply screen (US-36)", () => {
     // It does not carry on by itself.
     await expect(title(page)).toHaveText("Paused");
     await pauseButton(page).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Apply finished" })).toBeVisible({
+    await expect(page.getByRole("heading", { level: 1, name: SORTED })).toBeVisible({
       timeout: 15_000,
     });
     await page.getByRole("button", { name: "Open log" }).click();
@@ -215,7 +217,7 @@ test.describe("apply screen (US-36)", () => {
       /^Backup drive \(D:\) is full\. Free some space/,
     );
     await pauseButton(page).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Apply finished" })).toBeVisible({
+    await expect(page.getByRole("heading", { level: 1, name: SORTED })).toBeVisible({
       timeout: 15_000,
     });
   });
@@ -247,10 +249,10 @@ test.describe("apply screen (US-36)", () => {
     });
     await expect(page.getByText(/card reader or the card/).first()).toBeVisible();
     await page.getByRole("button", { name: "Retry failed (1)" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Apply finished" })).toBeVisible({
+    await expect(page.getByRole("heading", { level: 1, name: SORTED })).toBeVisible({
       timeout: 15_000,
     });
-    await expect(report(page).getByRole("list", { name: "Summary" })).toHaveText("1 photo done");
+    await expect(report(page).getByRole("list", { name: "Summary" })).toHaveCount(0);
   });
 
   test("Esc does not stop or pause the apply", async ({ page }) => {
@@ -295,7 +297,7 @@ test.describe("apply screen (US-36)", () => {
       timeout: 15_000,
     });
     await tabUntil(page, ".report-actions .button-primary");
-    await expect(page.getByRole("button", { name: "Done" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Back to the start" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: START_BUTTON })).toBeVisible();
   });
@@ -304,7 +306,7 @@ test.describe("apply screen (US-36)", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await applyWith(page, "slow", 1);
     await expect(page.locator(".apply-bar-fill")).toHaveCSS("transition-duration", "0s");
-    await expect(page.getByRole("heading", { level: 1, name: "Apply finished" })).toBeVisible({
+    await expect(page.getByRole("heading", { level: 1, name: SORTED })).toBeVisible({
       timeout: 30_000,
     });
   });
@@ -335,14 +337,14 @@ test.describe("an apply interrupted at launch (US-38)", () => {
     ).toBeVisible();
     await expect(pauseButton(page)).toBeVisible();
     expect(await blockingViolations(page)).toEqual([]);
-    await expect(page.getByRole("heading", { level: 1, name: "Apply finished" })).toBeFocused({
+    await expect(page.getByRole("heading", { level: 1, name: SORTED })).toBeFocused({
       timeout: 30_000,
     });
     await page.getByRole("button", { name: "Open log" }).click();
     await expect(page.getByLabel("Log text")).toContainText("(apply, resume)");
     await page.getByRole("button", { name: "Close" }).click();
     await expect(page.getByRole("button", { name: "Apply remaining" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "Back to the start" }).click();
     await expect(page.getByRole("button", { name: START_BUTTON })).toBeVisible();
   });
 
@@ -355,7 +357,7 @@ test.describe("an apply interrupted at launch (US-38)", () => {
     ).toBeVisible();
     await expect(page.getByRole("progressbar")).toHaveCount(0);
     await expect(pauseButton(page)).toHaveCount(0);
-    await expect(page.getByRole("heading", { level: 1, name: "Apply finished" })).toBeVisible({
+    await expect(page.getByRole("heading", { level: 1, name: SORTED })).toBeVisible({
       timeout: 30_000,
     });
   });

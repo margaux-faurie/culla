@@ -18,6 +18,8 @@ export const SWIPE_NOTE = "Demo with sample photos";
 
 export const NO_RECENTS = null;
 
+export const LEAVE_REPORT = "Back to the start";
+
 /** One photo going each way and the next one between them. Decorative: the lead says it in words. */
 export function StartPicture() {
   return (

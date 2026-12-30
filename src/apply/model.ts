@@ -387,12 +387,12 @@ export function outcomeTitle(outcome: Outcome): string {
     case "notStarted":
       return "Not started";
     case "done":
-      return "Done";
+      return "At their new place";
   }
 }
 
-/** What a section says before its photos. */
-export function outcomeNote(outcome: Outcome, report: ApplyReport): string {
+/** What a section says before its photos, or null when its title says it all. */
+export function outcomeNote(outcome: Outcome, report: ApplyReport): string | null {
   switch (outcome) {
     case "alarm":
       return `A file is not where Culla's journal says it should be. Run chkdsk on ${chkdskVolumes(report)} before you use it for anything else, then check these photos.`;
@@ -409,7 +409,7 @@ export function outcomeNote(outcome: Outcome, report: ApplyReport): string {
         ? "The apply stopped before these photos. They stay where they are."
         : "These photos stay where they are.";
     case "done":
-      return "These photos are at their new place.";
+      return null;
   }
 }
 
@@ -446,7 +446,14 @@ const PROBLEMS: ReadonlySet<Outcome> = new Set([
   "split",
 ]);
 
+/** Every photo of the plan is done and none was held back: the report says so and little else. */
+export const allDone = (report: ApplyReport): boolean =>
+  report.end !== "cancelled" &&
+  report.held.length === 0 &&
+  report.groups.every((g) => outcomeOf(g) === "done");
+
 export function reportTitle(report: ApplyReport): string {
+  if (allDone(report)) return `${count(report.groups.length, "photo")} sorted`;
   if (report.end === "cancelled") return "Apply stopped";
   return report.groups.some((g) => PROBLEMS.has(outcomeOf(g)))
     ? "Apply finished, with photos to check"
@@ -454,6 +461,7 @@ export function reportTitle(report: ApplyReport): string {
 }
 
 export function reportLead(report: ApplyReport): string {
+  if (allDone(report)) return "Nothing was deleted.";
   const done = report.groups.filter((g) => outcomeOf(g) === "done").length;
   const of = `${done.toLocaleString("en-GB")} of ${count(report.groups.length, "photo")} done. Nothing was deleted.`;
   return report.end === "cancelled" ? `Stopped after the current file. ${of}` : of;
@@ -474,10 +482,4 @@ export function reportActions(report: ApplyReport): ReportActions {
     finish: report.groups.filter((g) => g.files.some((f) => f.state === "copiedSourceKept")).length,
     remaining: report.groups.filter((g) => outcomeOf(g) === "notStarted").length,
   };
-}
-
-/** The apply ran to its end and no action is left to offer. */
-export function nothingLeft(report: ApplyReport): boolean {
-  const { retry, finish, remaining } = reportActions(report);
-  return report.end !== "cancelled" && retry + finish + remaining === 0;
 }
