@@ -7,7 +7,7 @@
  * interrupted at launch, with its card in or out; for the start screen, a folder with no photos;
  * for zoom (US-39), a full image that cannot be read or is slow to come; and, for a resumed
  * session, a "Start over" the backend refuses.
- * interrupted at launch, with its card in or out; for the start screen, a folder with no photos; and,
+ * interrupted at launch, with its card in or out; for the start screen, a folder with no photos and a list with recent folders; and,
  * for zoom (US-39), a full image that cannot be read or is slow to come; for the EXIF overlay
  * (US-40), an EXIF pass that has not reached a photo yet, or a photo whose EXIF cannot be read.
  *
@@ -38,6 +38,7 @@ export const SCENARIOS = [
   "interrupted",
   "interrupted-card-out",
   "empty-folder",
+  "recent-folders",
   "full-image-unreadable",
   "full-image-slow",
   "start-over-refused",
@@ -68,6 +69,8 @@ export interface Scenario {
   readonly interrupted?: { readonly cardOut: boolean };
   /** "Choose a folder" picks a folder with no photos (start screen). */
   readonly emptyFolder?: boolean;
+  /** The start screen lists two sample folders: one applied, one on a drive not connected. */
+  readonly recentFolders?: boolean;
   /** Zoom cannot read the full image (card pulled, damaged file): the preview stays. */
   readonly fullImageUnreadable?: boolean;
   /** Zoom's full image takes this many milliseconds to come (a slow card). */
@@ -126,6 +129,7 @@ const TABLE: Readonly<Record<ScenarioName, Scenario>> = {
   interrupted: { facts: NORMAL_FACTS, interrupted: { cardOut: false } },
   "interrupted-card-out": { facts: NORMAL_FACTS, interrupted: { cardOut: true } },
   "empty-folder": { facts: NORMAL_FACTS, emptyFolder: true },
+  "recent-folders": { facts: NORMAL_FACTS, recentFolders: true },
   "full-image-unreadable": { facts: NORMAL_FACTS, fullImageUnreadable: true },
   "full-image-slow": { facts: NORMAL_FACTS, fullImageDelayMs: 1500 },
   "start-over-refused": { facts: NORMAL_FACTS, startOverRefused: true },

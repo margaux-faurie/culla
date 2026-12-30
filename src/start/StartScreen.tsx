@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { NO_RECENTS, START, StartFooter, StartPicture } from "#edition";
 import { useBackend } from "../backend/context";
 import { isNotReady } from "../backend/errors";
 import type { SessionInfo, SourceStatus, SourceSummary } from "../backend/types";
@@ -13,8 +14,8 @@ type Recents =
   | { readonly kind: "error" };
 
 /**
- * Start (SPEC §4.2, US-21, US-44; decided by Margaux 28 Nov 2026): "What do you want to sort?",
- * the folder dialog and the recent folders. Choosing a folder starts sorting at once; the backend
+ * Start (SPEC §4.2, US-21, US-44; decided by Margaux 28 Nov 2026): "What do you want to sort?"
+ * (the demo says what Culla is instead, `#edition`, ADR 0032), the folder dialog and the recent folders. Choosing a folder starts sorting at once; the backend
  * fills in the defaults, and move or copy and the destination are set on the review screen. No
  * options here: subfolders are always included (decided by Margaux 28 Nov 2026).
  * A folder with a session in progress resumes it at once (US-37); "Start over" is on the swipe
@@ -99,6 +100,9 @@ export function StartScreen({ onStarted }: StartScreenProps) {
       }
     });
 
+  // The demo has no folders of its own until the visitor has sorted some photos.
+  const showRecents = NO_RECENTS !== null || recents.kind !== "ready" || recents.sources.length > 0;
+
   return (
     <div className="start">
       <header className="start-header">
@@ -116,27 +120,28 @@ export function StartScreen({ onStarted }: StartScreenProps) {
         </output>
         <section className="start-pick" aria-labelledby="start-title">
           <h1 id="start-title" className="title">
-            What do you want to sort?
+            {START.title}
           </h1>
-          <p className="lead">Nothing moves until you review and apply.</p>
+          <p className="lead">{START.lead}</p>
           <button type="button" className="button button-primary" onClick={chooseFolder}>
-            Choose a folder
+            {START.action}
           </button>
           {error !== null && (
             <p className="error" role="alert">
               {error}
             </p>
           )}
-          <h2 className="subtitle">Recent folders</h2>
-          <RecentList recents={recents} onSelect={(source) => run(() => start(source))} />
+          {showRecents && (
+            <>
+              <h2 className="subtitle">Recent folders</h2>
+              <RecentList recents={recents} onSelect={(source) => run(() => start(source))} />
+            </>
+          )}
         </section>
+        <StartPicture />
       </main>
-      {/* Demo only, after the main content so it is not the first tab stop. */}
-      {import.meta.env.MODE === "demo" && (
-        <footer className="start-footer">
-          <a href="/install">Download and install</a>
-        </footer>
-      )}
+      {/* After the main content so it is not the first tab stop. */}
+      <StartFooter />
     </div>
   );
 }
@@ -153,7 +158,7 @@ function RecentList(props: {
     return <p className="small">Could not load recent folders.</p>;
   }
   if (recents.sources.length === 0) {
-    return <p className="small">Folders you sort appear here.</p>;
+    return <p className="small">{NO_RECENTS}</p>;
   }
   return (
     <ul className="recents">

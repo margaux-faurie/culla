@@ -657,10 +657,14 @@ export function createBackend(options: DemoOptions = {}): Backend {
   return {
     version: () => Promise.resolve("demo"),
 
-    // The folder the dialog picks joins the list, first, once it has a session (US-44).
+    // The folder the dialog picks joins the list, first, once it has a session (US-44). A first
+    // visit lists nothing (ADR 0032): made-up folders only puzzled visitors.
     recentSources: () =>
       Promise.resolve(
-        [...(stored.has(PICKED.summary.id) ? [PICKED] : []), ...SOURCES].map(summaryOf),
+        [
+          ...(stored.has(PICKED.summary.id) ? [PICKED] : []),
+          ...(scenario.recentFolders === true ? SOURCES : []),
+        ].map(summaryOf),
       ),
 
     chooseSource: () => {

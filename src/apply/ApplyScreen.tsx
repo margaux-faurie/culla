@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AfterReport } from "#edition";
 import { useBackend } from "../backend/context";
 import { isNotReady } from "../backend/errors";
 import type {
@@ -24,6 +25,7 @@ import {
   haltText,
   interruptedText,
   missingText,
+  nothingLeft,
   outcomeNote,
   outcomeTitle,
   POLL_MS,
@@ -362,6 +364,8 @@ export function ApplyScreen(props: ApplyScreenProps) {
             )}
           </ShortRoute>
         )}
+
+        {report !== null && nothingLeft(report) && <AfterReport />}
 
         <p className="visually-hidden" role="status">
           {announcement}

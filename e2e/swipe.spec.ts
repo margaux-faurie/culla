@@ -4,6 +4,7 @@ import {
   branch,
   demoCsp,
   keydown,
+  START_BUTTON,
   startSorting,
   tally,
   withDemoCsp,
@@ -30,7 +31,7 @@ test.describe("swipe screen (US-22 to US-32, US-42)", () => {
     await expect(page.getByText("moved to E:\\2026\\_rejected", { exact: true })).toBeVisible();
     const keepRoute = page.getByText("moved to D:\\Photos\\Selects 2026", { exact: true });
     await expect(keepRoute).toBeVisible();
-    await expect(page.getByText("No files have moved yet")).toBeVisible();
+    await expect(page.getByText("Demo with sample photos")).toBeVisible();
   });
 
   test("the photo loads under the deployed demo's CSP (img-src 'self')", async ({ page }) => {
@@ -77,7 +78,7 @@ test.describe("swipe screen (US-22 to US-32, US-42)", () => {
       `localStorage.setItem("culla-demo:destinations", '{"bySource":{},"lastUsed":null,"keepMode":null}')`,
     );
     await page.reload();
-    await page.getByRole("button", { name: "Choose a folder" }).click();
+    await page.getByRole("button", { name: START_BUTTON }).click();
     await expect(page.getByText("You choose where on Review", { exact: true })).toBeVisible();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Shift+ArrowLeft");

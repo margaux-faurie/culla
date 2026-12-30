@@ -10,6 +10,12 @@ const backendFor = (mode: string): string => {
   return fileURLToPath(new URL(file, import.meta.url));
 };
 
+/** The words and panels that differ between the app and the demo (ADR 0032), chosen the same way. */
+const editionFor = (mode: string): string => {
+  const file = mode === "desktop" ? "./src/edition/desktop.tsx" : "./src/edition/demo.tsx";
+  return fileURLToPath(new URL(file, import.meta.url));
+};
+
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
   // Only the demo has static files to copy as is: public-demo/_headers, the security headers
@@ -19,6 +25,7 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       "#backend-impl": backendFor(mode),
+      "#edition": editionFor(mode),
     },
   },
   // Tauri reads the dev server output and expects a fixed port (src-tauri/tauri.conf.json devUrl).

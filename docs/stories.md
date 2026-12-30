@@ -190,6 +190,7 @@ Links: INV (nothing before Apply), NFR-REL. Test: core unit (recording port), Wi
 ### US-21 Start a session
 As a photographer, I want to pick a folder and start sorting at once, so that I start culling in a few seconds and set where photos go when I apply. (Decided by Margaux 28 Nov 2026, ADR 0029; this replaces the version of 27 Nov where every option and the route were on the start screen and move or copy was chosen fresh each session.)
 - Given the start screen, then it shows only "What do you want to sort?", "Choose a folder" and the recent folders: no route, no options (not even folded), no move or copy, no destination and no Start button.
+- Given the web demo, then its start screen says what Culla is and that no file is touched, with one button, "Try it with 24 sample photos", and no recent folders on a first visit; after an apply with nothing left to do it offers to start again (ADR 0032; details to confirm, SPEC §10).
 - Given the start screen, when I choose a folder in the dialog or click a recent folder, then the swipe screen opens on the first photo, with subfolders included.
 - Given a new session, then "RAW follows JPEG" is on, move or copy is my last choice, and the destination is the one used for this folder, otherwise the last one used anywhere; nothing is asked.
 - Given a first run, then no destination and no move or copy are set, and I choose both on review before kept photos can be applied.

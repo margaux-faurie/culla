@@ -73,11 +73,16 @@ describe("demo backend", () => {
   });
 
   it("lists recent folders with their status (US-44)", async () => {
-    const sources = await createBackend({ storage: null }).recentSources();
+    const sources = await createBackend({
+      storage: null,
+      scenario: "recent-folders",
+    }).recentSources();
     expect(sources.map((s) => [s.name, s.status.kind, s.connected])).toEqual([
       ["Alps", "applied", true],
       ["100NZ6_3", "inProgress", false],
     ]);
+    // A first visit to the demo lists none.
+    expect(await createBackend({ storage: null }).recentSources()).toEqual([]);
   });
 
   it("starts sorting at once with the defaults: subfolders as asked, RAW follows (SPEC §4.2)", async () => {
@@ -317,8 +322,6 @@ describe("demo backend", () => {
       const recents = await again.recentSources();
       expect(recents.map((s) => [s.name, s.status])).toEqual([
         ["2026", { kind: "inProgress", decided: 2 }],
-        ["Alps", { kind: "applied", on: "12 Nov" }],
-        ["100NZ6_3", { kind: "inProgress", decided: 3 }],
       ]);
       expect((await again.chooseSource())?.status).toEqual({ kind: "inProgress", decided: 2 });
       const resumed = await again.startSession({ sourceId, includeSubfolders: true });
@@ -348,7 +351,7 @@ describe("demo backend", () => {
       // The old session records nothing more, and a reload starts the folder new.
       await expect(again.recordEvent(resumed.id, keep(2, 2))).rejects.toThrow();
       const third = createBackend({ storage });
-      expect((await third.recentSources()).map((s) => s.name)).toEqual(["Alps", "100NZ6_3"]);
+      expect((await third.recentSources()).map((s) => s.name)).toEqual([]);
       expect((await third.chooseSource())?.status).toEqual({ kind: "new" });
       expect((await third.startSession({ sourceId, includeSubfolders: true })).resumed).toBe(false);
     });
