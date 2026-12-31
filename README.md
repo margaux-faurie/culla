@@ -207,7 +207,7 @@ The name "Culla" and its logo are not covered by the licence; see [TRADEMARKS.md
 
 The Bricolage Grotesque typeface in `src/assets/fonts/` is © 2022 The Bricolage Grotesque Project Authors, licensed under the SIL Open Font License 1.1; see [its licence](src/assets/fonts/OFL.txt).
 
-The demo video and its poster in `public-demo/videos/` contain the author's photographs and are not covered by the GPL: © 2026 Margaux Faurie, all rights reserved; see [their notice](public-demo/videos/LICENSE.txt).
+The demo video and its poster in `public-demo/videos/` and the web demo's photos in `src/backend/demo-images/` are the author's photographs and are not covered by the GPL: © 2026 Margaux Faurie, all rights reserved; see the notices of [the video](public-demo/videos/LICENSE.txt) and [the photos](src/backend/demo-images/LICENSE.txt).
 
 ---
 

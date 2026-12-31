@@ -81,20 +81,20 @@ describe("demo plan (US-34, design/file-engine.md §7)", () => {
     expect([...ids].sort()).toEqual([...decided].sort());
     const reject = plan.operations.filter((op) => op.action === "reject");
     expect(reject.map((op) => [op.from, op.to, op.kind])).toEqual([
-      ["E:\\2026\\Lyon\\MGF_8040.JPG", `${REJECTED}\\Lyon\\MGF_8040.JPG`, "move"],
-      ["E:\\2026\\Lyon\\MGF_8040.NEF", `${REJECTED}\\Lyon\\MGF_8040.NEF`, "move"],
+      ["E:\\2026\\Walks\\MGF_8040.JPG", `${REJECTED}\\Walks\\MGF_8040.JPG`, "move"],
+      ["E:\\2026\\Walks\\MGF_8040.NEF", `${REJECTED}\\Walks\\MGF_8040.NEF`, "move"],
     ]);
     // Photos drive (E:) to Backup drive (D:): a keep by move changes drive.
     const keep = plan.operations.filter((op) => op.action === "keep");
     expect(keep.every((op) => op.kind === "moveAcrossDrives")).toBe(true);
     expect(keep[0]?.to).toBe(`${DEST}\\MGF_7001.JPG`);
     expect(plan.rejected?.folders).toEqual([
-      { folder: `${REJECTED}\\Lyon`, photos: 1, newFolder: true },
+      { folder: `${REJECTED}\\Walks`, photos: 1, newFolder: true },
     ]);
     expect(plan.rejected?.toExists).toBe(false);
     expect(plan.kept?.folders).toEqual([
       { folder: DEST, photos: 1, newFolder: false },
-      { folder: `${DEST}\\Barcelona`, photos: 1, newFolder: false },
+      { folder: `${DEST}\\Animals`, photos: 1, newFolder: false },
     ]);
   });
 
@@ -120,8 +120,8 @@ describe("demo plan (US-34, design/file-engine.md §7)", () => {
   it("gives every member of a group with a taken name the same suffix (US-15, INV-07)", async () => {
     const plan = await planFor([[MGF_7271, "keep"]]);
     expect(plan.operations.map((op) => op.to)).toEqual([
-      `${DEST}\\Barcelona\\MGF_7271_1.JPG`,
-      `${DEST}\\Barcelona\\MGF_7271_1.NEF`,
+      `${DEST}\\Animals\\MGF_7271_1.JPG`,
+      `${DEST}\\Animals\\MGF_7271_1.NEF`,
     ]);
     expect(plan.collisions).toEqual([
       { where: DEST, photos: 1, suffix: "_1", example: "MGF_7271_1" },
@@ -166,17 +166,17 @@ describe("demo plan (US-34, design/file-engine.md §7)", () => {
 
   it("leaves the NEF and its sidecars in place when RAW does not follow (ADR 0023)", async () => {
     const plan = await planFor([[MGF_7273, "keep"]], { rawFollows: false });
-    expect(plan.operations.map((op) => op.from)).toEqual(["E:\\2026\\Barcelona\\MGF_7273.JPG"]);
+    expect(plan.operations.map((op) => op.from)).toEqual(["E:\\2026\\Animals\\MGF_7273.JPG"]);
     expect(plan.staying.map((f) => f.path)).toEqual([
-      "E:\\2026\\Barcelona\\MGF_7273.NEF",
-      "E:\\2026\\Barcelona\\MGF_7273.xmp",
+      "E:\\2026\\Animals\\MGF_7273.NEF",
+      "E:\\2026\\Animals\\MGF_7273.xmp",
     ]);
     expect(plan.kept?.nef).toBe(0);
     const follows = await planFor([[MGF_7273, "keep"]]);
     expect(follows.operations.map((op) => op.to)).toEqual([
-      `${DEST}\\Barcelona\\MGF_7273.JPG`,
-      `${DEST}\\Barcelona\\MGF_7273.NEF`,
-      `${DEST}\\Barcelona\\MGF_7273.xmp`,
+      `${DEST}\\Animals\\MGF_7273.JPG`,
+      `${DEST}\\Animals\\MGF_7273.NEF`,
+      `${DEST}\\Animals\\MGF_7273.xmp`,
     ]);
     expect(follows.kept?.edit).toBe(1);
   });
@@ -224,8 +224,8 @@ describe("demo plan (US-34, design/file-engine.md §7)", () => {
   it("lists the files it does not handle and plans nothing for them (US-04)", async () => {
     const plan = await planFor([[MGF_7001, "keep"]]);
     expect(plan.otherFiles.map((f) => f.path)).toEqual([
-      "E:\\2026\\Barcelona\\MGF_7290.MOV",
-      "E:\\2026\\Barcelona\\MGF_7291.MOV",
+      "E:\\2026\\Animals\\MGF_7290.MOV",
+      "E:\\2026\\Animals\\MGF_7291.MOV",
       "E:\\2026\\notes.txt",
     ]);
     const froms = new Set(plan.operations.map((op) => op.from));

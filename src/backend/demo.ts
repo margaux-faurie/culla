@@ -142,8 +142,8 @@ const PICKED: DemoSource = {
   specs: source2026(),
   rejectedFolderExists: false,
   others: [
-    { relative: ["Barcelona", "MGF_7290.MOV"], extension: ".MOV", reason: "unknownType" },
-    { relative: ["Barcelona", "MGF_7291.MOV"], extension: ".MOV", reason: "unknownType" },
+    { relative: ["Animals", "MGF_7290.MOV"], extension: ".MOV", reason: "unknownType" },
+    { relative: ["Animals", "MGF_7291.MOV"], extension: ".MOV", reason: "unknownType" },
     { relative: ["notes.txt"], extension: ".txt", reason: "unknownType" },
   ],
 };
@@ -181,7 +181,7 @@ const DESTINATIONS: readonly DestinationSummary[] = [
  * earlier `MGF_7271` in Selects 2026, so the demo shows a collision suffix (§7.3, US-15).
  */
 const DESTINATION_CONTENT: Readonly<Record<string, readonly (readonly string[])[]>> = {
-  "dst-selects": [["Barcelona"], ["Barcelona", "MGF_7271.JPG"]],
+  "dst-selects": [["Animals"], ["Animals", "MGF_7271.JPG"]],
 };
 
 /**

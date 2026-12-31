@@ -149,20 +149,20 @@ export interface FilesLabel {
  * plan in the app later). The UI prints them; it never parses, joins or sends them back.
  */
 export interface PhotoRoute {
-  /** The folder the photo is in now, e.g. `E:\2026\Barcelona`. */
+  /** The folder the photo is in now, e.g. `E:\2026\Animals`. */
   readonly folder: string;
-  /** The group in that folder, without extensions: `E:\2026\Barcelona\MGF_7273`. */
+  /** The group in that folder, without extensions: `E:\2026\Animals\MGF_7273`. */
   readonly origin: string;
   /** The files that go with a decision. */
   readonly going: FilesLabel;
   /** The files that stay in `folder` (the NEF and its sidecars when RAW does not follow). */
   readonly staying: FilesLabel | null;
   /**
-   * `moved to D:\Selects\Barcelona` or `copied to …`; null while no available destination is
+   * `moved to D:\Selects\Animals` or `copied to …`; null while no available destination is
    * chosen.
    */
   readonly keptTo: string | null;
-  /** `moved to E:\2026\_rejected\Barcelona`, or `copied to …` for a camera-protected photo. */
+  /** `moved to E:\2026\_rejected\Animals`, or `copied to …` for a camera-protected photo. */
   readonly rejectedTo: string;
   /**
    * A file that goes with the decision is read-only (camera "protect"), so the group is copied, not
@@ -358,7 +358,7 @@ export interface BranchPlan {
 }
 
 export interface PlanFolder {
-  /** `D:\Photos\Selects 2026\Barcelona`. Display only. */
+  /** `D:\Photos\Selects 2026\Animals`. Display only. */
   readonly folder: string;
   readonly photos: number;
   /** Does not exist yet: the apply creates it. */

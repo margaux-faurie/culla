@@ -8,3 +8,4 @@ which also records the hash it acknowledged (`pendingFrom` in `screens.json`); `
 - 2026-11-29 #60: swipe screen changed — re-render before release
 - 2026-12-30 #76: start, swipe and apply screens changed — re-render before release
 - 2026-12-30 #77: swipe, review and apply screens changed — re-render before release
+- 2026-12-31 #78: start and swipe screens changed — re-render before release

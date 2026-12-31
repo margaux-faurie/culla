@@ -10,11 +10,11 @@
  *
  * Real photos (Margaux's choice, 28 Nov 2026) without committing them: with CULLA_VIDEO_PHOTOS set
  * to a folder of JPEGs (already oriented, sized and stripped of all metadata), Playwright answers
- * the demo's own scene files (/assets/scene-NN…svg and full-NN…svg, photo NN of the session) with
+ * the demo's own photo files (/assets/photo-NN…webp and full-NN…webp, photo NN of the session) with
  * those files instead. The order follows CULLA_VIDEO_PHOTO_ORDER (file names, comma separated; the
  * demo's session order) or else the folder's sorted names. Neither the photos nor anything filmed
  * with them goes into the repository: the capture folder (CULLA_VIDEO_CAPTURE) must be outside it.
- * Without CULLA_VIDEO_PHOTOS the demo's own drawn scenes are filmed.
+ * Without CULLA_VIDEO_PHOTOS the demo's own sample photos are filmed.
  *
  * Each shot is filmed frame by frame on a stopped clock (Playwright's `page.clock` plus every CSS
  * animation paused and stepped), one JPEG screenshot (quality 92) per 1/30 s, into
@@ -50,7 +50,7 @@ const MEMORY = JSON.stringify({
   keepMode: "move",
 });
 
-/** The photo files in session order, or none to film the demo's drawn photos. */
+/** The photo files in session order, or none to film the demo's sample photos. */
 function photoFiles(): string[] {
   if (PHOTOS === null) {
     return [];
@@ -265,10 +265,10 @@ test("film the 30 s demo video (docs/videos.md (a))", async ({ page }) => {
   const files = photoFiles();
   if (PHOTOS !== null) {
     const dir = PHOTOS;
-    // The demo's scene files, preview and full size (src/backend/demo-photos.ts): number NN is
+    // The demo's photo files, preview and full size (src/backend/demo-photos.ts): number NN is
     // photo NN of the session.
-    await page.route(/\/assets\/(scene|full)-(\d+)[^/]*\.svg$/, (route) => {
-      const match = /\/(?:scene|full)-(\d+)[^/]*\.svg$/.exec(route.request().url());
+    await page.route(/\/assets\/(photo|full)-(\d+)[^/]*\.webp$/, (route) => {
+      const match = /\/(?:photo|full)-(\d+)[^/]*\.webp$/.exec(route.request().url());
       const file = files[(Number(match?.[1] ?? "1") - 1) % files.length];
       return file === undefined
         ? route.abort()

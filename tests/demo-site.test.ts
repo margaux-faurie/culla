@@ -13,7 +13,7 @@ interface DemoOutput {
   html: Map<string, string>;
   css: string[];
   js: string[];
-  // Every other emitted asset's file name, e.g. assets/scene-01-<hash>.svg or
+  // Every other emitted asset's file name, e.g. assets/photo-01-<hash>.webp or
   // assets/BricolageGrotesque-Regular-<hash>.woff.
   files: string[];
 }
@@ -142,12 +142,12 @@ describe("demo build stays inside its CSP", () => {
     }
   });
 
-  it("ships the placeholder photos as files under /assets/ (img-src 'self')", {
+  it("ships the sample photos as files under /assets/ (img-src 'self')", {
     timeout: 60_000,
   }, async () => {
     const { files } = await demoOutput();
-    const scenes = files.filter((name) => /^assets\/scene-\d{2}-[^/]+\.svg$/.test(name));
-    expect(scenes.length).toBe(24);
+    const photos = files.filter((name) => /^assets\/photo-\d{2}-[^/]+\.webp$/.test(name));
+    expect(photos.length).toBe(24);
   });
 
   it("self-hosts the typeface as files under /assets/ (SPEC §5.6)", {

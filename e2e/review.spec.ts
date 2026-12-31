@@ -123,7 +123,7 @@ test.describe("review screen (US-34)", () => {
     page,
   }) => {
     await startWith(page, null);
-    // Barcelona: MGF_7270 then MGF_7271, whose name is taken in Selects 2026.
+    // Animals: MGF_7270 then MGF_7271, whose name is taken in Selects 2026.
     for (let i = 0; i < 4; i += 1) await page.keyboard.press("Shift+ArrowRight");
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowRight");
@@ -145,9 +145,9 @@ test.describe("review screen (US-34)", () => {
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     const table = page.getByRole("table");
     await expect(
-      table.getByText("D:\\Photos\\Selects 2026\\Barcelona\\MGF_7271_1.JPG"),
+      table.getByText("D:\\Photos\\Selects 2026\\Animals\\MGF_7271_1.JPG"),
     ).toBeVisible();
-    await expect(table.getByText("E:\\2026\\Barcelona\\MGF_7271.NEF")).toBeVisible();
+    await expect(table.getByText("E:\\2026\\Animals\\MGF_7271.NEF")).toBeVisible();
     await expect(table.getByText("Stays where it is").first()).toBeVisible();
     expect(await blockingViolations(page)).toEqual([]);
   });

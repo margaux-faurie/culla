@@ -13,7 +13,7 @@ import {
 
 const group = (extra: Partial<DemoGroup> = {}): DemoGroup => ({
   name: "MGF_7273",
-  folder: ["Barcelona"],
+  folder: ["Animals"],
   primary: ".JPG",
   raw: ".NEF",
   sidecars: [
@@ -33,17 +33,17 @@ const options = {
 
 describe("demo routes", () => {
   it("joins display folders with backslashes", () => {
-    expect(joinPath("E:\\2026", ["Barcelona"])).toBe("E:\\2026\\Barcelona");
+    expect(joinPath("E:\\2026", ["Animals"])).toBe("E:\\2026\\Animals");
     expect(joinPath("E:\\", ["2026"])).toBe("E:\\2026");
     expect(joinPath("E:\\2026", [])).toBe("E:\\2026");
   });
 
   it("mirrors subfolders for kept and rejected photos", () => {
     const route = routeOf(group(), options);
-    expect(route.folder).toBe("E:\\2026\\Barcelona");
-    expect(route.origin).toBe("E:\\2026\\Barcelona\\MGF_7273");
-    expect(route.keptTo).toBe("moved to D:\\Selects\\Barcelona");
-    expect(route.rejectedTo).toBe("moved to E:\\2026\\_rejected\\Barcelona");
+    expect(route.folder).toBe("E:\\2026\\Animals");
+    expect(route.origin).toBe("E:\\2026\\Animals\\MGF_7273");
+    expect(route.keptTo).toBe("moved to D:\\Selects\\Animals");
+    expect(route.rejectedTo).toBe("moved to E:\\2026\\_rejected\\Animals");
     expect(routeOf(group({ folder: [] }), options).rejectedTo).toBe("moved to E:\\2026\\_rejected");
   });
 
@@ -88,21 +88,21 @@ describe("demo routes", () => {
     expect(rejectVerb(true)).toBe("copied");
     const route = routeOf(group({ readOnly: [".JPG", ".NEF"] }), options);
     expect(route.cameraProtected).toBe(true);
-    expect(route.keptTo).toBe("copied to D:\\Selects\\Barcelona");
-    expect(route.rejectedTo).toBe("copied to E:\\2026\\_rejected\\Barcelona");
+    expect(route.keptTo).toBe("copied to D:\\Selects\\Animals");
+    expect(route.rejectedTo).toBe("copied to E:\\2026\\_rejected\\Animals");
   });
 
   it("is camera-protected only when a file that goes is read-only, as in the core's plan", () => {
     const rawOnly = group({ readOnly: [".NEF"] });
     // RAW follows: the read-only NEF goes, so the group is copied.
     expect(isProtected(rawOnly, true)).toBe(true);
-    expect(routeOf(rawOnly, options).keptTo).toBe("copied to D:\\Selects\\Barcelona");
+    expect(routeOf(rawOnly, options).keptTo).toBe("copied to D:\\Selects\\Animals");
     // RAW stays: only the JPEG and its own sidecar go, and they are not read-only.
     expect(isProtected(rawOnly, false)).toBe(false);
     const stays = routeOf(rawOnly, { ...options, rawFollows: false });
     expect(stays.cameraProtected).toBe(false);
-    expect(stays.keptTo).toBe("moved to D:\\Selects\\Barcelona");
-    expect(stays.rejectedTo).toBe("moved to E:\\2026\\_rejected\\Barcelona");
+    expect(stays.keptTo).toBe("moved to D:\\Selects\\Animals");
+    expect(stays.rejectedTo).toBe("moved to E:\\2026\\_rejected\\Animals");
     // A read-only sidecar that goes counts like any other file.
     expect(isProtected(group({ readOnly: [".JPG.xmp"] }), false)).toBe(true);
     expect(isProtected(group(), true)).toBe(false);

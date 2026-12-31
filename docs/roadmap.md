@@ -22,7 +22,7 @@ flowchart LR
   A2(["Author: G14 benchmark<br/>and test runs"]) -.-> M1
   A2 -.-> M2
   A2 -.-> M4
-  A3(["Author: demo photos,<br/>Access service token"]) -.-> M5
+  A3(["Author: Access service token"]) -.-> M5
   A4(["Author: release approval,<br/>updater key, SignPath"]) -.-> M6
 ```
 
@@ -145,8 +145,8 @@ Key numbers used in exit criteria below are repeated from [nfr.md](nfr.md) and [
   - Demo deployed; Playwright and axe green against the deployed URL in Chromium, Firefox and WebKit, gated or public.
   - No network request from the demo other than its own assets (checked in Playwright).
   - Design review against the Portfolio Design System done.
-  - Demo video and its caption files ready. The published demo video uses the author's own photographs, chosen by her (28 Nov 2026), re-encoded so no EXIF survives, with no identifiable people; the demo app itself still uses placeholders until its photos are chosen.
-- **Author:** choose and provide the demo photos (GPS and serial stripped); create the Cloudflare Access service token for CI and add it as a repository secret; approve the design system additions; approve the demo video script, record the voice-over or approve a text-to-speech voice (or choose captions only), and publish the video; open the demo to the public when the portfolio goes public.
+  - Demo video and its caption files ready. The published demo video uses the author's own photographs, chosen by her (28 Nov 2026), re-encoded so no EXIF survives, with no identifiable people; the demo app uses 24 of her photographs (SPEC §2, "Sample photos").
+- **Author:** create the Cloudflare Access service token for CI and add it as a repository secret; approve the design system additions; approve the demo video script, record the voice-over or approve a text-to-speech voice (or choose captions only), and publish the video; open the demo to the public when the portfolio goes public.
 
 ### M6 — Release v1.0
 
@@ -185,7 +185,7 @@ After v1.0: winget manifest, then the v2 candidates in [SPEC.md](SPEC.md) sectio
 | Real apply and card-pull run on the G14 | M2 exit |
 | Cull a real card and sign off on the swipe feel | M3 exit |
 | Run the full manual checklist | M4 exit, M6 exit |
-| Choose demo photos, create the Cloudflare Access service token and CI secret for `culla.margauxfaurie.com`, approve design system additions | M5 |
+| Create the Cloudflare Access service token and CI secret for `culla.margauxfaurie.com`, approve design system additions | M5 |
 | Remove the Access gate on the demo when the portfolio goes public | Portfolio launch |
 | Decide the WebView2 installer mode (bootstrapper download or embedded) ([SPEC.md](SPEC.md) section 10) | M6 start |
 | Decide the video proposals: lengths, bilingual captions, voice-over or captions only, extra places beyond the demo site's install page ([SPEC.md](SPEC.md) section 10) | M5 start |

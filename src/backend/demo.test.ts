@@ -19,13 +19,13 @@ describe("demo backend", () => {
     await expect(createBackend({ storage: null }).version()).resolves.toBe("demo");
   });
 
-  it("serves the full image for zoom by the photo's id, 24 MP, a lone NEF's embedded JPEG (US-39)", async () => {
+  it("serves the full image for zoom by the photo's id, a lone NEF's embedded JPEG (US-39)", async () => {
     const backend = createBackend({ storage: null, scenario: null });
     const sourceId = (await backend.chooseSource())?.id ?? "";
     const session = await backend.startSession({ sourceId, includeSubfolders: true });
     const [first, , lone] = session.photos;
     const full = await backend.fullImage(first?.id ?? "");
-    expect([full.width, full.height, full.embeddedPreview]).toEqual([6048, 4032, false]);
+    expect([full.width, full.height, full.embeddedPreview]).toEqual([2400, 1600, false]);
     expect(full.url === first?.previewUrl).toBe(false);
     expect(lone?.kind).toBe("NEF");
     expect((await backend.fullImage(lone?.id ?? "")).embeddedPreview).toBe(true);
@@ -44,11 +44,11 @@ describe("demo backend", () => {
     expect(exif).toEqual({
       kind: "ready",
       camera: "NIKON Z 6_3",
-      lens: "NIKKOR Z 24-70mm f/4 S",
-      shutter: "1/250 s",
-      aperture: "f/4",
+      lens: "NIKKOR Z 24-200mm f/4-6.3 VR",
+      shutter: "1/400 s",
+      aperture: "f/7.1",
       iso: "ISO 100",
-      focalLength: "24 mm",
+      focalLength: "60 mm",
       exposureCompensation: "0 EV",
       captured: "14 Nov 2026, 09:00:00",
       capturedFromFile: false,
@@ -115,19 +115,19 @@ describe("demo backend", () => {
     const example = session.photos.find((p) => p.name === "MGF_7273");
     expect(example?.name).toBe("MGF_7273");
     expect(example?.kind).toBe("JPEG + NEF");
-    expect(example?.route.folder).toBe("E:\\2026\\Barcelona");
+    expect(example?.route.folder).toBe("E:\\2026\\Animals");
     expect(example?.route.going).toEqual({ name: "MGF_7273", extensions: ".JPG .NEF .xmp" });
-    expect(example?.route.keptTo).toBe("copied to D:\\Photos\\Selects 2026\\Barcelona");
-    expect(example?.route.rejectedTo).toBe("moved to E:\\2026\\_rejected\\Barcelona");
+    expect(example?.route.keptTo).toBe("copied to D:\\Photos\\Selects 2026\\Animals");
+    expect(example?.route.rejectedTo).toBe("moved to E:\\2026\\_rejected\\Animals");
 
     const moved = await backend.updateSession(session.id, { keepMode: "move" });
     expect(moved.photos[0]?.route.keptTo).toBe("moved to D:\\Photos\\Selects 2026");
     const camera = moved.photos.find((p) => p.cameraProtected);
-    expect(camera?.route.keptTo).toBe("copied to D:\\Photos\\Selects 2026\\Barcelona");
+    expect(camera?.route.keptTo).toBe("copied to D:\\Photos\\Selects 2026\\Animals");
 
     const copied = await backend.updateSession(session.id, { keepMode: "copy", rawFollows: false });
     const again = copied.photos.find((p) => p.name === "MGF_7273");
-    expect(again?.route.keptTo).toBe("copied to D:\\Photos\\Selects 2026\\Barcelona");
+    expect(again?.route.keptTo).toBe("copied to D:\\Photos\\Selects 2026\\Animals");
     expect(again?.route.staying).toEqual({ name: "MGF_7273", extensions: ".NEF .xmp" });
     expect(copied.options.rawFollows).toBe(false);
   });

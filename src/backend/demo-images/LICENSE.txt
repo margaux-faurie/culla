@@ -1,0 +1,7 @@
+The images in this folder are photographs by Margaux Faurie. © 2026 Margaux Faurie. All rights
+reserved.
+
+They are not covered by the GPL-3.0-only licence of the Culla source code. You may view them in
+the Culla demo; you may not copy, modify, redistribute or reuse them without written permission.
+Viewing and forking this repository on GitHub, as GitHub's terms allow, is permitted; no other
+use is. To build your own version of Culla's demo, replace them with your own photos.

@@ -16,8 +16,8 @@ test.describe("EXIF overlay (US-40)", () => {
     await expect(details(page)).toHaveAccessibleName("Photo details · MGF_7001");
     await expect(row(page, "Taken")).toHaveText("14 Nov 2026, 09:00:00");
     await expect(row(page, "Camera")).toHaveText("NIKON Z 6_3");
-    await expect(row(page, "Lens")).toHaveText("NIKKOR Z 24-70mm f/4 S");
-    await expect(row(page, "Exposure")).toHaveText("1/250 s · f/4 · ISO 100 · 24 mm · 0 EV");
+    await expect(row(page, "Lens")).toHaveText("NIKKOR Z 24-200mm f/4-6.3 VR");
+    await expect(row(page, "Exposure")).toHaveText("1/400 s · f/7.1 · ISO 100 · 60 mm · 0 EV");
     await expect(page.locator("output", { hasText: "Photo details shown" })).toHaveCount(1);
     // A smoke check only: the guarantee is the PhotoExif type, which has no field for a GPS
     // position or a body serial (and a Rust test on the command's output when it lands).
@@ -34,11 +34,11 @@ test.describe("EXIF overlay (US-40)", () => {
   test("stays open from photo to photo, and decisions work as without it", async ({ page }) => {
     await startSorting(page);
     await page.keyboard.press("i");
-    await expect(row(page, "Lens")).toHaveText("NIKKOR Z 24-70mm f/4 S");
+    await expect(row(page, "Lens")).toHaveText("NIKKOR Z 24-200mm f/4-6.3 VR");
     await page.keyboard.press("ArrowRight");
     await expect(tally(page, "kept")).toHaveText("1 kept");
     await expect(details(page)).toHaveAccessibleName("Photo details · MGF_7002");
-    await expect(row(page, "Exposure")).toHaveText("1/500 s · f/2.8 · ISO 200 · 35 mm · −0.3 EV");
+    await expect(row(page, "Exposure")).toHaveText("1/500 s · f/6.3 · ISO 180 · 200 mm · 0 EV");
     await page.keyboard.press("Control+z");
     await expect(details(page)).toHaveAccessibleName("Photo details · MGF_7001");
     await page.keyboard.press("Shift+ArrowRight");

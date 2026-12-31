@@ -18,7 +18,7 @@ export interface Sidecar {
 export interface DemoGroup {
   /** The group's stem, e.g. `MGF_7273`. */
   readonly name: string;
-  /** Subfolders from the source root, e.g. `["Barcelona"]`. */
+  /** Subfolders from the source root, e.g. `["Animals"]`. */
   readonly folder: readonly string[];
   /** Extension of the primary as on disk: `.JPG`, or `.NEF` for a lone NEF. */
   readonly primary: string;

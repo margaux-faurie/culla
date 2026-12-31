@@ -54,7 +54,7 @@ test.describe("swipe screen (US-22 to US-32, US-42)", () => {
       expect(policy).toBe(demoCsp());
     }
     const photo = page.locator(".card-current img");
-    await expect(photo).toHaveAttribute("src", /^\/assets\/scene-\d{2}-[^/]+\.svg$/);
+    await expect(photo).toHaveAttribute("src", /^\/assets\/photo-\d{2}-[^/]+\.webp$/);
     // A string, so the e2e tsconfig needs no DOM types.
     await expect
       .poll(() =>
