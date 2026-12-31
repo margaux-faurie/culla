@@ -1,179 +1,277 @@
+/// <reference types="vite/client" />
 /**
- * Sample photos for the web demo. The author's photos (about 25 at 1600 px, SPEC §5.5) are not
- * chosen yet (SPEC §10), so the demo shows simple drawn scenes. They are SVG files in
- * `demo-scenes/`, bundled by Vite under /assets/, because the demo's CSP allows images from its
- * own origin only (`img-src 'self'`, public-demo/_headers): a `data:` URL would be blocked.
- * `sceneSvg` is their one source; `demo-photos.test.ts` fails if a file drifts from it.
+ * Sample photos for the web demo: 24 of the author's own photographs (© Margaux Faurie, all rights
+ * reserved, outside the GPL: demo-images/LICENSE.txt). `demo-images/photo-NN.webp` is the preview
+ * (1600 px) and `full-NN.webp` what zoom shows (2400 px). They are files, bundled by Vite under
+ * /assets/, because the demo's CSP allows images from its own origin only (`img-src 'self'`,
+ * public-demo/_headers). They carry no metadata at all (tests/demo-images.test.ts).
  */
 import type { DemoMeta } from "./demo-exif";
 import { type DemoGroup, kindOf, type Sidecar } from "./demo-routes";
 import type { FullImage, PhotoSummary } from "./types";
 
-interface Scene {
-  readonly sky: string;
-  readonly ground: string;
-  readonly sun: string;
-  readonly portrait: boolean;
+interface Picture {
   readonly alt: string;
+  readonly portrait: boolean;
+  // The settings the photo was really taken with.
+  readonly shutterDen: number;
+  readonly apertureTenths: number;
+  readonly iso: number;
+  readonly focal: number;
+  readonly compensationThirds: number;
 }
 
-const SCENES: readonly Scene[] = [
+// In the order of `source2026`: 4 at the root, 10 in Animals, 10 in Walks.
+const PICTURES: readonly Picture[] = [
   {
-    sky: "#9fc6e8",
-    ground: "#5b7f4a",
-    sun: "#ffe3a3",
+    alt: "A stone church above the red roofs of Hyères",
     portrait: false,
-    alt: "Green hills under a pale blue sky",
+    shutterDen: 400,
+    apertureTenths: 71,
+    iso: 100,
+    focal: 60,
+    compensationThirds: 0,
   },
   {
-    sky: "#f2b48c",
-    ground: "#3d3a52",
-    sun: "#fff1c9",
+    alt: "A bird, tiny in a grey sky",
     portrait: false,
-    alt: "Sunset over a dark ridge",
+    shutterDen: 500,
+    apertureTenths: 63,
+    iso: 180,
+    focal: 200,
+    compensationThirds: 0,
   },
   {
-    sky: "#2d3e66",
-    ground: "#14182a",
-    sun: "#e8e4d0",
+    alt: "Red sunset over the sea",
+    portrait: false,
+    shutterDen: 640,
+    apertureTenths: 71,
+    iso: 100,
+    focal: 155,
+    compensationThirds: 0,
+  },
+  {
+    alt: "A red wooden house under a blue sky",
+    portrait: false,
+    shutterDen: 200,
+    apertureTenths: 110,
+    iso: 200,
+    focal: 39,
+    compensationThirds: 0,
+  },
+  {
+    alt: "A peacock with its tail spread",
     portrait: true,
-    alt: "Moon above a city at night",
+    shutterDen: 250,
+    apertureTenths: 63,
+    iso: 2000,
+    focal: 170,
+    compensationThirds: 0,
   },
   {
-    sky: "#cfe3e9",
-    ground: "#d8c49a",
-    sun: "#ffffff",
-    portrait: false,
-    alt: "A beach on a hazy morning",
-  },
-  {
-    sky: "#7fa7c9",
-    ground: "#a35f3c",
-    sun: "#fff4d6",
+    alt: "The same peacock, head turned",
     portrait: true,
-    alt: "Red rooftops under a clear sky",
+    shutterDen: 250,
+    apertureTenths: 63,
+    iso: 2200,
+    focal: 200,
+    compensationThirds: 0,
   },
   {
-    sky: "#e7d9c3",
-    ground: "#6c5a49",
-    sun: "#f6b26b",
-    portrait: false,
-    alt: "A dusty road at noon",
-  },
-  {
-    sky: "#bcd7c6",
-    ground: "#2f5c46",
-    sun: "#fdf6dc",
-    portrait: false,
-    alt: "A pine forest under a green sky",
-  },
-  {
-    sky: "#e9a9b5",
-    ground: "#57415f",
-    sun: "#fbe7c6",
+    alt: "A tabby cat looking up",
     portrait: true,
-    alt: "Pink dusk over purple mountains",
+    shutterDen: 80,
+    apertureTenths: 63,
+    iso: 3200,
+    focal: 130,
+    compensationThirds: 0,
+  },
+  {
+    alt: "The same tabby cat, head tilted",
+    portrait: true,
+    shutterDen: 80,
+    apertureTenths: 63,
+    iso: 3200,
+    focal: 130,
+    compensationThirds: 0,
+  },
+  {
+    alt: "A flamingo feeding in a lagoon",
+    portrait: false,
+    shutterDen: 250,
+    apertureTenths: 110,
+    iso: 200,
+    focal: 200,
+    compensationThirds: -2,
+  },
+  {
+    alt: "The same flamingo in the shade",
+    portrait: false,
+    shutterDen: 500,
+    apertureTenths: 63,
+    iso: 100,
+    focal: 200,
+    compensationThirds: -2,
+  },
+  {
+    alt: "A flamingo standing in still blue water",
+    portrait: true,
+    shutterDen: 500,
+    apertureTenths: 63,
+    iso: 100,
+    focal: 200,
+    compensationThirds: -2,
+  },
+  {
+    alt: "A French bulldog running on snow with a stick",
+    portrait: true,
+    shutterDen: 250,
+    apertureTenths: 80,
+    iso: 250,
+    focal: 110,
+    compensationThirds: 0,
+  },
+  {
+    alt: "Four swans on blue water",
+    portrait: false,
+    shutterDen: 500,
+    apertureTenths: 100,
+    iso: 200,
+    focal: 200,
+    compensationThirds: 0,
+  },
+  {
+    alt: "Two swans on blue water",
+    portrait: false,
+    shutterDen: 640,
+    apertureTenths: 63,
+    iso: 100,
+    focal: 200,
+    compensationThirds: 0,
+  },
+  {
+    alt: "The front of Notre-Dame in Paris",
+    portrait: true,
+    shutterDen: 320,
+    apertureTenths: 63,
+    iso: 100,
+    focal: 37,
+    compensationThirds: 0,
+  },
+  {
+    alt: "The roofs of Paris from above",
+    portrait: false,
+    shutterDen: 250,
+    apertureTenths: 110,
+    iso: 110,
+    focal: 96,
+    compensationThirds: 0,
+  },
+  {
+    alt: "Daisies in the grass",
+    portrait: false,
+    shutterDen: 400,
+    apertureTenths: 63,
+    iso: 100,
+    focal: 200,
+    compensationThirds: 0,
+  },
+  {
+    alt: "The same daisies, closer",
+    portrait: false,
+    shutterDen: 400,
+    apertureTenths: 63,
+    iso: 100,
+    focal: 200,
+    compensationThirds: 0,
+  },
+  {
+    alt: "A castle on a small island in a loch",
+    portrait: true,
+    shutterDen: 500,
+    apertureTenths: 63,
+    iso: 180,
+    focal: 150,
+    compensationThirds: 0,
+  },
+  {
+    alt: "A gull on a lamp post under grey clouds",
+    portrait: false,
+    shutterDen: 500,
+    apertureTenths: 63,
+    iso: 110,
+    focal: 200,
+    compensationThirds: 0,
+  },
+  {
+    alt: "A fish in murky water",
+    portrait: false,
+    shutterDen: 400,
+    apertureTenths: 63,
+    iso: 400,
+    focal: 200,
+    compensationThirds: 0,
+  },
+  {
+    alt: "A waterfall crashing on a rock",
+    portrait: false,
+    shutterDen: 320,
+    apertureTenths: 63,
+    iso: 400,
+    focal: 200,
+    compensationThirds: 2,
+  },
+  {
+    alt: "A dark hill under low cloud",
+    portrait: false,
+    shutterDen: 200,
+    apertureTenths: 110,
+    iso: 200,
+    focal: 37,
+    compensationThirds: 0,
+  },
+  {
+    alt: "A tall standing rock",
+    portrait: true,
+    shutterDen: 250,
+    apertureTenths: 110,
+    iso: 200,
+    focal: 54,
+    compensationThirds: 0,
   },
 ];
 
-/** How many scene files there are: one per photo of the largest demo source (`source2026`). */
-export const SCENE_COUNT = 24;
+export const PICTURE_COUNT = PICTURES.length;
 
-/** Where scene `n` puts its sun and horizon, in the preview's own pixels. */
-function layout(n: number) {
-  const scene = SCENES[n % SCENES.length] ?? (SCENES[0] as Scene);
-  const [w, h] = scene.portrait ? [1067, 1600] : [1600, 1067];
-  const sunX = 200 + ((n * 173) % (w - 400));
-  const horizon = Math.round(h * (0.55 + ((n * 37) % 20) / 100));
-  const sunY = Math.round(horizon * 0.4);
-  const sunR = Math.round(w / 12);
-  return { scene, w, h, sunX, horizon, sunY, sunR };
-}
+const picture = (n: number): Picture => PICTURES[n % PICTURE_COUNT] as Picture;
 
-/** The markup of scene file `n` (0-based): `demo-scenes/scene-01.svg` is `sceneSvg(0)`. */
-export const sceneSvg = (n: number): string => {
-  const { scene, w, h, sunX, horizon, sunY, sunR } = layout(n);
-  const markup = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`,
-    // The alt text is plain words (no markup characters), so it goes in as is.
-    `<title>${scene.alt}</title>`,
-    `<rect width="${w}" height="${h}" fill="${scene.sky}"/>`,
-    `<circle cx="${sunX}" cy="${sunY}" r="${sunR}" fill="${scene.sun}"/>`,
-    `<rect y="${horizon}" width="${w}" height="${h - horizon}" fill="${scene.ground}"/>`,
-    "</svg>",
-  ].join("");
-  return `${markup}\n`;
-};
-
-/** A 24 MP frame (Z6 class): the size of the full image zoom shows at 100 % (US-39). */
-export const FULL_LONG = 6048;
-export const FULL_SHORT = 4032;
-
-/**
- * The markup of full-size scene file `n` (0-based), `demo-scenes-full/full-01.svg` for n = 0: the
- * same picture as `sceneSvg(n)` drawn at 6048 × 4032 (4032 × 6048 upright), with fine detail a
- * fitted preview cannot show (a grid in the sky, grass on the ground), so zoom and panning have
- * something to look at.
- */
-export const fullSceneSvg = (n: number): string => {
-  const { scene, w, h, sunX, horizon, sunY, sunR } = layout(n);
-  const [fw, fh] = scene.portrait ? [FULL_SHORT, FULL_LONG] : [FULL_LONG, FULL_SHORT];
-  const markup = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${fw}" height="${fh}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">`,
-    `<title>${scene.alt}, full size</title>`,
-    "<defs>",
-    `<pattern id="grid" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M6 0H0V6" fill="none" stroke="${scene.sun}" stroke-opacity="0.4" stroke-width="0.25"/></pattern>`,
-    `<pattern id="grass" width="2" height="4" patternUnits="userSpaceOnUse"><path d="M0.3 4L1 0.6L1.7 4" fill="none" stroke="${scene.sky}" stroke-opacity="0.5" stroke-width="0.25"/></pattern>`,
-    "</defs>",
-    `<rect width="${w}" height="${h}" fill="${scene.sky}"/>`,
-    `<rect width="${w}" height="${horizon}" fill="url(#grid)"/>`,
-    `<circle cx="${sunX}" cy="${sunY}" r="${sunR}" fill="${scene.sun}"/>`,
-    `<rect y="${horizon}" width="${w}" height="${h - horizon}" fill="${scene.ground}"/>`,
-    `<rect y="${horizon}" width="${w}" height="${h - horizon}" fill="url(#grass)"/>`,
-    "</svg>",
-  ].join("");
-  return `${markup}\n`;
-};
-
-/** The scene file name for photo `n` (0-based). */
-export const sceneFileName = (n: number): string =>
-  `scene-${String((n % SCENE_COUNT) + 1).padStart(2, "0")}.svg`;
+/** The size of a full image: its long and short edge, in pixels. */
+export const FULL_LONG = 2400;
+export const FULL_SHORT = 1600;
 
 // Vite emits each file under /assets/ with a hashed name and gives its URL.
-const SCENE_URLS: Readonly<Record<string, string>> = import.meta.glob<string>(
-  "./demo-scenes/*.svg",
+const IMAGE_URLS: Readonly<Record<string, string>> = import.meta.glob<string>(
+  "./demo-images/*.webp",
   { eager: true, query: "?url", import: "default" },
 );
 
-const sceneUrl = (n: number): string => {
-  const url = SCENE_URLS[`./demo-scenes/${sceneFileName(n)}`];
+function imageUrl(kind: "photo" | "full", n: number): string {
+  const name = `${kind}-${String((n % PICTURE_COUNT) + 1).padStart(2, "0")}.webp`;
+  const url = IMAGE_URLS[`./demo-images/${name}`];
   if (url === undefined) {
-    throw new Error(`missing demo scene ${sceneFileName(n)}`);
+    throw new Error(`missing demo image ${name}`);
   }
   return url;
-};
-
-/** The full-size scene file name for photo `n` (0-based). */
-export const fullSceneFileName = (n: number): string =>
-  `full-${String((n % SCENE_COUNT) + 1).padStart(2, "0")}.svg`;
-
-const FULL_URLS: Readonly<Record<string, string>> = import.meta.glob<string>(
-  "./demo-scenes-full/*.svg",
-  { eager: true, query: "?url", import: "default" },
-);
+}
 
 /**
- * The full image zoom loads for photo `n` (US-39): its full-size scene file. A lone NEF shows its
- * largest embedded JPEG, not RAW pixels (ADR 0011).
+ * The full image zoom loads for photo `n` (US-39). A lone NEF shows its largest embedded JPEG, not
+ * RAW pixels (ADR 0011).
  */
 export function demoFullImage(spec: DemoPhotoSpec, n: number): FullImage {
-  const url = FULL_URLS[`./demo-scenes-full/${fullSceneFileName(n)}`];
-  if (url === undefined) {
-    throw new Error(`missing demo scene ${fullSceneFileName(n)}`);
-  }
-  const portrait = layout(n).scene.portrait;
+  const { portrait } = picture(n);
   return {
-    url,
+    url: imageUrl("full", n),
     width: portrait ? FULL_SHORT : FULL_LONG,
     height: portrait ? FULL_LONG : FULL_SHORT,
     embeddedPreview: spec.lone === true,
@@ -207,53 +305,44 @@ export function demoGroup(spec: DemoPhotoSpec): DemoGroup {
 
 /** What the UI gets for a spec: display data and an opaque id. */
 export function demoPhoto(id: string, spec: DemoPhotoSpec, n: number): PhotoSummary {
-  const scene = SCENES[n % SCENES.length] ?? (SCENES[0] as Scene);
+  const { alt } = picture(n);
   const group = demoGroup(spec);
   return {
     id,
     name: group.name,
     kind: kindOf(group),
     cameraProtected: group.readOnly.length > 0,
-    previewUrl: sceneUrl(n),
-    alt: spec.lone === true ? `${scene.alt}, from the NEF's embedded preview` : scene.alt,
+    previewUrl: imageUrl("photo", n),
+    alt: spec.lone === true ? `${alt}, from the NEF's embedded preview` : alt,
   };
 }
 
-const LENSES = [
-  "NIKKOR Z 24-70mm f/4 S",
-  "NIKKOR Z 50mm f/1.8 S",
-  // As the core names a lens with no LensModel, from LensSpecification.
-  "24-200mm f/4-6.3",
-];
-const SHUTTER_DEN = [250, 500, 125, 1000, 60];
-const APERTURE_TENTHS = [40, 28, 56, 80, 18];
-const ISO = [100, 200, 400, 800, 64];
-const FOCAL = [24, 35, 50, 70, 105];
-const COMPENSATION_THIRDS = [0, -1, 2, -3, 0];
 /** 14 Nov 2026, 09:00:00, in the camera's local time. */
 const FIRST_SHOT = Date.UTC(2026, 10, 14, 9, 0, 0);
 
 /**
- * A photo's metadata as the core's EXIF pass gives it, pre-extracted for the demo (SPEC §5.5). The
- * JPEG-only MGF_7004 has no lens and no capture time of its own, so it shows "Not recorded" and the
- * file time (ADR 0028).
+ * A photo's metadata as the core's EXIF pass gives it, pre-extracted for the demo (SPEC §5.5): the
+ * real settings, with made-up names and capture times. The JPEG-only MGF_7004 has no lens and no
+ * capture time of its own, so it shows "Not recorded" and the file time (ADR 0028).
  */
 export function demoMeta(spec: DemoPhotoSpec, n: number): DemoMeta {
-  const at = <T>(list: readonly T[]): T => list[n % list.length] as T;
+  const p = picture(n);
   const noExifTime = spec.name === "MGF_7004";
+  // As the core names a lens with no LensModel, from LensSpecification.
+  const lens = spec.lone === true ? "24-200mm f/4-6.3" : "NIKKOR Z 24-200mm f/4-6.3 VR";
   return {
     camera: "NIKON Z 6_3",
-    lens: noExifTime ? null : at(LENSES),
-    shutter: { num: 1, den: at(SHUTTER_DEN) },
-    aperture: { num: at(APERTURE_TENTHS), den: 10 },
-    iso: at(ISO),
-    focalLength: { num: at(FOCAL), den: 1 },
-    exposureCompensation: { num: at(COMPENSATION_THIRDS), den: 3 },
+    lens: noExifTime ? null : lens,
+    shutter: { num: 1, den: p.shutterDen },
+    aperture: { num: p.apertureTenths, den: 10 },
+    iso: p.iso,
+    focalLength: { num: p.focal, den: 1 },
+    exposureCompensation: { num: p.compensationThirds, den: 3 },
     captured: { localMs: FIRST_SHOT + n * 37_000, fromFile: noExifTime },
   };
 }
 
-/** Photos of the demo's main source: 4 at its root, then Barcelona and Lyon. */
+/** Photos of the demo's main source: 4 at its root, then Animals and Walks. */
 export function source2026(): DemoPhotoSpec[] {
   const specs: DemoPhotoSpec[] = [
     { name: "MGF_7001", folder: [] },
@@ -264,7 +353,7 @@ export function source2026(): DemoPhotoSpec[] {
   for (let i = 0; i < 10; i += 1) {
     specs.push({
       name: `MGF_${7270 + i}`,
-      folder: ["Barcelona"],
+      folder: ["Animals"],
       ...(i === 3 ? { sidecars: [{ suffix: ".xmp", follows: "raw" } as const] } : {}),
       ...(i === 6 ? { cameraProtected: true } : {}),
     });
@@ -272,7 +361,7 @@ export function source2026(): DemoPhotoSpec[] {
   for (let i = 0; i < 10; i += 1) {
     specs.push({
       name: `MGF_${8040 + i}`,
-      folder: ["Lyon"],
+      folder: ["Walks"],
       ...(i === 2 ? { sidecars: [{ suffix: ".NEF.xmp", follows: "raw" } as const] } : {}),
     });
   }

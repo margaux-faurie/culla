@@ -2,9 +2,10 @@
  * The web demo's edition of `#edition` (contract in edition.d.ts, ADR 0032): a visitor who has never
  * heard of Culla learns what it is, that this is a demo, and what to do next.
  */
-import keepScene from "../backend/demo-scenes/scene-02.svg";
-import nextScene from "../backend/demo-scenes/scene-04.svg";
-import rejectScene from "../backend/demo-scenes/scene-06.svg";
+
+import rejectPhoto from "../backend/demo-images/photo-02.webp";
+import keepPhoto from "../backend/demo-images/photo-03.webp";
+import nextPhoto from "../backend/demo-images/photo-07.webp";
 import { CheckIcon, CrossIcon } from "../route/icons";
 import { resetDemo } from "./reset";
 
@@ -25,19 +26,19 @@ export function StartPicture() {
   return (
     <div className="start-picture" aria-hidden="true">
       <figure className="start-card start-card-reject">
-        <img src={rejectScene} alt="" />
+        <img src={rejectPhoto} alt="" />
         <figcaption className="badge badge-rejected">
           <CrossIcon /> Reject
         </figcaption>
       </figure>
       <figure className="start-card start-card-keep">
-        <img src={keepScene} alt="" />
+        <img src={keepPhoto} alt="" />
         <figcaption className="badge badge-kept">
           <CheckIcon /> Keep
         </figcaption>
       </figure>
       <figure className="start-card start-card-next">
-        <img src={nextScene} alt="" />
+        <img src={nextPhoto} alt="" />
       </figure>
     </div>
   );

@@ -50,7 +50,7 @@ test.describe("zoom to 100 % (US-39)", () => {
     await page.keyboard.press("z");
     await expect(full(page)).toBeVisible();
     // The left edge stays at the view's edge, and the top of the photo is in view: a zoom on the
-    // centre would show the middle of the 4032 px high photo instead.
+    // centre would show the middle of the 1600 px high photo instead.
     const [x, y] = (await offset(page)).match(/-?[\d.]+/g)?.map(Number) ?? [];
     expect(x).toBe(0);
     expect(y ?? -9999).toBeGreaterThan(-400);

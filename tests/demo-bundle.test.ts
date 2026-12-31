@@ -58,7 +58,7 @@ describe("edition selection at build time", () => {
   it("keeps the demo's edition and backend out of the app", { timeout: 60_000 }, async () => {
     const desktop = await bundled("desktop");
     expect(demoModules(desktop.moduleIds)).toEqual([]);
-    expect(desktop.assets.filter((name) => /scene-|full-/.test(name))).toEqual([]);
+    expect(desktop.assets.filter((name) => /photo-|full-/.test(name))).toEqual([]);
     expect(desktop.code).toContain("What do you want to sort?");
     // Control: the demo has them.
     const demo = await bundled("demo");

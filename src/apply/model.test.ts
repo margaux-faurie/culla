@@ -56,8 +56,8 @@ const current = (c: Partial<CurrentFile> = {}): CurrentFile => ({
   kind: "xmove",
   step: "verifying",
   action: "keep",
-  to: "D:\\Photos\\Selects 2026\\Barcelona",
-  from: "E:\\2026\\Barcelona",
+  to: "D:\\Photos\\Selects 2026\\Animals",
+  from: "E:\\2026\\Animals",
   cameraProtected: false,
   ...c,
 });
@@ -120,14 +120,14 @@ describe("apply progress words (US-36)", () => {
 
   it("words each step of a move to another drive in order", () => {
     expect(stepLines(current({ step: "copying" }))).toEqual([
-      { text: "Copying to D:\\Photos\\Selects 2026\\Barcelona", state: "current" },
+      { text: "Copying to D:\\Photos\\Selects 2026\\Animals", state: "current" },
       { text: "Reading the copy back and checking it matches", state: "next" },
-      { text: "Then the original leaves E:\\2026\\Barcelona", state: "next" },
+      { text: "Then the original leaves E:\\2026\\Animals", state: "next" },
     ]);
     expect(stepLines(current()).map((s) => s.state)).toEqual(["done", "current", "next"]);
-    expect(stepLines(current())[0]?.text).toBe("Copied to D:\\Photos\\Selects 2026\\Barcelona");
+    expect(stepLines(current())[0]?.text).toBe("Copied to D:\\Photos\\Selects 2026\\Animals");
     expect(stepLines(current({ step: "removingSource" }))).toContainEqual({
-      text: "The original leaves E:\\2026\\Barcelona",
+      text: "The original leaves E:\\2026\\Animals",
       state: "current",
     });
     expect(stepLines(current({ step: "retrying" }))[0]?.text).toBe(
@@ -139,7 +139,7 @@ describe("apply progress words (US-36)", () => {
   it("keeps the original for a copy, and says a rename stays on its drive", () => {
     const copy = stepLines(current({ kind: "copy", cameraProtected: true }));
     expect(copy[2]).toEqual({
-      text: "The original stays in E:\\2026\\Barcelona: the camera protected it",
+      text: "The original stays in E:\\2026\\Animals: the camera protected it",
       state: "next",
     });
     expect(
